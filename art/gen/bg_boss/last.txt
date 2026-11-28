@@ -1,0 +1,1 @@
+Saved one generated image to `./out.png`.

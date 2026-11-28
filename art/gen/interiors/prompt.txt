@@ -1,0 +1,9 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+Image size 1536x1024. Opaque.
+Three separate interior BACK-WALL backgrounds for a side-scroller, stacked as three horizontal bands of equal height (each band 1536x341), separated by a 6px solid pure magenta (#FF00FF) line. Each band is a straight-on flat elevation of a back wall only (no perspective floor, no ceiling in view, no characters, no readable text), muted and lower contrast so gameplay pops, horizontally tileable.
+Band 1 (top): Soviet apartment-block stairwell hallway: walls painted green on the lower half and whitewashed on the upper half, a row of metal mailboxes, a cast-iron radiator, an electric meter box, a small window, a notice board with blank papers, worn and cosy.
+Band 2 (middle): open-space office: large windows with evening city view, potted plants, a water cooler, a whiteboard with scribbles (no letters), framed abstract posters.
+Band 3 (bottom): grand bank hall: cream marble walls, columns, teller windows with brass bars, a gold clock, warm chandelier glow.

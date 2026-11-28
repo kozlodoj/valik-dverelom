@@ -1,0 +1,1 @@
+Saved `./out.png` (1024×1536, alpha channel). The generated image includes an unwanted brown halo.

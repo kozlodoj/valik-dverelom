@@ -1,0 +1,9 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+Image size 1024x1024. Opaque.
+A 3x3 grid of SQUARE game terrain tiles for a side-scroller, each tile fills its square cell exactly, cells separated by 8px solid pure magenta (#FF00FF) gutters. Flat side view, each tile repeatable (seamless when placed next to copies of itself), clear and simple, chunky cartoon texture.
+Row 1: (1) street ground top: grey asphalt body with a concrete curb strip and a thin grass edge along the very top; (2) dark brown soil with small stones (fill under ground); (3) light grey sand-lime brick wall.
+Row 2: (4) beige concrete panel wall with panel seams; (5) dark teal glass curtain wall with metal mullions and soft reflections; (6) dark red polished granite blocks.
+Row 3: (7) wooden crate with cross planks; (8) worn grey concrete slab with cracks; (9) black volcanic stone with faint red glowing cracks.

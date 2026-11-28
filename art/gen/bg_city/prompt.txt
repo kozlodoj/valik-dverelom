@@ -1,0 +1,6 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+Image size 1536x1024. Opaque, fills the whole canvas edge to edge.
+A wide side-scroller PARALLAX BACKGROUND, flat side elevation, no characters, no text, no ground strip. An evening business district: glass office towers, a classical bank building with columns in the middle distance, deep purple-blue dusk sky with the last pink glow at the horizon, many lit windows, city lights. Slightly muted and lower contrast than foreground art so gameplay pops. Left and right edges must continue naturally so the image can tile horizontally.

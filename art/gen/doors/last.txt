@@ -1,0 +1,1 @@
+Saved one generated image to `./out.png` (1536×1024). The generator included unwanted background haze.
