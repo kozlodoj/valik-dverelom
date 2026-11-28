@@ -37,6 +37,10 @@ body { height: 100%; margin: 0; background: var(--frame); color: var(--ink); ove
   display: flex; align-items: center; justify-content: center; touch-action: none; padding: 0; }
 .tb.big { width: 82px; height: 82px; font-size: 14px; }
 .tb.on { background: var(--btn-on); }
+.tb.ult { font-size: 12px; opacity: 0.38; border-color: rgba(142, 240, 126, 0.5); }
+.tb.ult.ready { opacity: 1; background: rgba(142, 240, 126, 0.32); border-color: #b6ff9e; animation: ultpulse 0.7s ease-in-out infinite alternate; }
+@keyframes ultpulse { from { box-shadow: 0 0 0 0 rgba(142, 240, 126, 0.55); } to { box-shadow: 0 0 18px 6px rgba(142, 240, 126, 0.55); } }
+@media (prefers-reduced-motion: reduce) { .tb.ult.ready { animation: none; } }
 .tb svg { width: 26px; height: 26px; fill: var(--ink); }
 .col { display: flex; flex-direction: column; gap: 12px; align-items: center; }
 .top-btns { position: absolute; top: max(10px, env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
@@ -79,7 +83,10 @@ body { height: 100%; margin: 0; background: var(--frame); color: var(--ink); ove
       <button class="tb" data-k="dash">РЫВОК</button>
       <button class="tb big" data-k="punch">УДАР</button>
     </div>
-    <button class="tb big" data-k="jump">ПРЫЖОК</button>
+    <div class="col">
+      <button class="tb ult" data-k="ult" id="btnUlt" aria-label="Фёдор — ульта">ФЁДОР</button>
+      <button class="tb big" data-k="jump">ПРЫЖОК</button>
+    </div>
   </div>
 </div>
 
@@ -87,8 +94,9 @@ body { height: 100%; margin: 0; background: var(--frame); color: var(--ink); ove
 (() => {
 'use strict';
 
-const BUILD = 'v2';
-const T = 32, ROWS = 15, VH = 480, COLS = 262;
+const BUILD = 'v3';
+const T = 32, ROWS = 15, VH = 480;
+let COLS = 262;
 const EMPTY = 0, GROUND = 1, WALL = 2, CRATE = 3, ONEWAY = 4, SLAB = 5;
 const G = 1900, G_FALL = 2800, G_CUT = 4200, JUMP_V = 720, RUN = 235, ACC_G = 2600, ACC_A = 1700, FRIC = 3000, MAXFALL = 920;
 const DASH_V = 610, DASH_T = 0.2, DASH_CD = 0.5, POUND_V = 980;
@@ -100,11 +108,20 @@ const ctx = cv.getContext('2d');
 const IMG = {};
 let META = {};
 const ASSETS = ['door_shed','door_wood','door_apt','door_glass','door_podezd','door_metal','door_vault','door_hatch','door_boss',
-  'bg_yard','bg_city','bg_boss','int_stair','int_office','int_bank',
+  'door_auto','door_shutter','door_fitting','door_med','door_porthole','door_xray','door_class','door_container','door_cabin','door_gate','door_gym','door_fire',
+  'door_boss_mall','door_boss_clinic','door_boss_school','door_boss_factory',
+  'bg_yard','bg_city','bg_boss','bg_mall','bg_clinic','bg_school','bg_factory',
+  'int_stair','int_office','int_bank','int_mall','int_clinic','int_school','int_factory',
   'tile_ground','tile_soil','tile_brick','tile_panel','tile_glass','tile_granite','tile_crate','tile_concrete','tile_volcanic',
+  'tile_snow','tile_asphalt','tile_plaster','tile_cladding','tile_paving','tile_school','tile_corrugated','tile_gravel','tile_hazard','tile_diamond',
   'p_handle','p_shawarma','p_heart','p_lamp_off','p_lamp_on','p_sign','p_boxes','p_ficus','p_desk','p_bench','logo',
+  'p_mannequin','p_cart','p_palm','p_chairs','p_cooler','p_coat','p_schooldesk','p_globe','p_cone','p_barrel','p_cement','p_spool',
   'guard_walk1','guard_walk2','guard_daze','man_run1','man_run2','man_daze','lady_run1','lady_run2','lady_daze',
-  'valik_idle','valik_run1','valik_run2','valik_run3','valik_run4','valik_jump','valik_punch','valik_dash','valik_pound'];
+  'cleaner_walk1','cleaner_walk2','cleaner_daze','granny_walk1','granny_walk2','granny_daze',
+  'teacher_walk1','teacher_walk2','teacher_daze','worker_walk1','worker_walk2','worker_daze',
+  'valik_idle','valik_run1','valik_run2','valik_run3','valik_run4','valik_jump','valik_punch','valik_dash','valik_pound',
+  'fedor_run1','fedor_run2','fedor_run3','fedor_smash','fedor_bounce','fedor_win','fedor_cry1','fedor_cry2','fedor_sit'];
+const TILE_NAMES = ASSETS.filter(n => n.startsWith('tile_'));
 let loadedCount = 0;
 function loadAssets() {
   const metaP = fetch('img/meta.json?' + BUILD).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(m => { META = m || {}; });
@@ -117,31 +134,105 @@ function loadAssets() {
   return Promise.all([metaP, ...imgs]);
 }
 
-/* ---------------- уровень ---------------- */
+/* ---------------- двери и враги ---------------- */
 const DT = {
-  shed:   { hp: 1, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 1, cost: 1500,    img: 'door_shed',   name: 'сарайная' },
-  wood:   { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 1, cost: 7000,    img: 'door_wood',   name: 'деревянная' },
-  apt:    { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 2, cost: 18000,   img: 'door_apt',    name: 'квартирная' },
-  glass:  { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'glass', handles: 2, cost: 45000,   img: 'door_glass',  name: 'стеклянная' },
-  podezd: { hp: 4, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 3, cost: 60000,   img: 'door_podezd', name: 'подъездная' },
-  metal:  { hp: 5, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 3, cost: 35000,   img: 'door_metal',  name: 'железная' },
-  vault:  { hp: 3, punch: 0, dash: 1, pound: 1, mat: 'vault', handles: 5, cost: 900000,  img: 'door_vault',  name: 'сейфовая' },
-  hatch:  { hp: 1, punch: 0, dash: 0, pound: 9, mat: 'wood',  handles: 2, cost: 4000,    img: 'door_hatch',  name: 'люк' },
-  boss:   { hp: 40, punch: 1, dash: 2, pound: 3, mat: 'boss', handles: 12, cost: 5000000, img: 'door_boss',   name: 'главная' },
+  shed:      { hp: 1, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 1, cost: 1500,    img: 'door_shed',      name: 'сарайная' },
+  wood:      { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 1, cost: 7000,    img: 'door_wood',      name: 'деревянная' },
+  apt:       { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 2, cost: 18000,   img: 'door_apt',       name: 'квартирная' },
+  glass:     { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'glass', handles: 2, cost: 45000,   img: 'door_glass',     name: 'стеклянная' },
+  podezd:    { hp: 4, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 3, cost: 60000,   img: 'door_podezd',    name: 'подъездная' },
+  metal:     { hp: 5, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 3, cost: 35000,   img: 'door_metal',     name: 'железная' },
+  vault:     { hp: 3, punch: 0, dash: 1, pound: 1, mat: 'vault', handles: 5, cost: 900000,  img: 'door_vault',     name: 'сейфовая' },
+  hatch:     { hp: 1, punch: 0, dash: 0, pound: 9, mat: 'wood',  handles: 2, cost: 4000,    img: 'door_hatch',     name: 'люк' },
+  auto:      { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'glass', handles: 2, cost: 85000,   img: 'door_auto',      name: 'автоматическая' },
+  shutter:   { hp: 4, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 3, cost: 30000,   img: 'door_shutter',   name: 'рольставня' },
+  fitting:   { hp: 1, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 1, cost: 2500,    img: 'door_fitting',   name: 'примерочная' },
+  med:       { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 2, cost: 12000,   img: 'door_med',       name: 'кабинетная' },
+  porthole:  { hp: 3, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 2, cost: 22000,   img: 'door_porthole',  name: 'маятниковая' },
+  xray:      { hp: 3, punch: 0, dash: 1, pound: 1, mat: 'vault', handles: 5, cost: 400000,  img: 'door_xray',      name: 'рентгеновская' },
+  class:     { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 2, cost: 9000,    img: 'door_class',     name: 'классная' },
+  container: { hp: 5, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 3, cost: 40000,   img: 'door_container', name: 'контейнерная' },
+  cabin:     { hp: 2, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 1, cost: 6000,    img: 'door_cabin',     name: 'бытовочная' },
+  gate:      { hp: 4, punch: 0, dash: 1, pound: 1, mat: 'vault', handles: 5, cost: 600000,  img: 'door_gate',      name: 'ворота' },
+  gym:       { hp: 3, punch: 1, dash: 9, pound: 9, mat: 'wood',  handles: 2, cost: 14000,   img: 'door_gym',       name: 'спортзальная' },
+  fire:      { hp: 4, punch: 1, dash: 2, pound: 2, mat: 'metal', handles: 3, cost: 50000,   img: 'door_fire',      name: 'противопожарная' },
+  boss:      { hp: 40, punch: 1, dash: 2, pound: 3, mat: 'boss', handles: 12, cost: 5000000, img: 'door_boss',     name: 'главная' },
 };
-const ZONES = [
-  { from: 0,   name: 'Двор',    bg: 'bg_yard', facade: 'tile_brick',   floor: '#6f6a64', floorTop: '#8d877f', part: '#6b5a4a', partEdge: '#4a3d31', interior: null },
-  { from: 60,  name: 'Подъезд', bg: 'bg_yard', facade: 'tile_panel',   floor: '#5e3b28', floorTop: '#8b5a3c', part: '#cfc6ae', partEdge: '#8f8670', interior: 'int_stair' },
-  { from: 122, name: 'Офис',    bg: 'bg_city', facade: 'tile_glass',   floor: '#3d4854', floorTop: '#5a6876', part: '#c3ccd1', partEdge: '#8a979e', interior: 'int_office' },
-  { from: 180, name: 'Банк',    bg: 'bg_city', facade: 'tile_granite', floor: '#b7a888', floorTop: '#efe6d3', part: '#d8c49a', partEdge: '#9c8656', interior: 'int_bank' },
-  { from: 224, name: 'Финал',   bg: 'bg_boss', facade: 'tile_volcanic',floor: '#2c2026', floorTop: '#4a3238', part: '#3a2a30', partEdge: '#1f161a', interior: null },
+// враги: hp, на каком расстоянии видят, скорость погони, кадры (<sprite>_<mv>1/2, <sprite>_daze), рост на экране, крики
+const ET = {
+  guard:    { hp: 2, range: 230, speed: 112, sprite: 'guard',   mv: 'walk', h: 78, shouts: ['СТОЯТЬ!', 'ПРОПУСК!', 'КУДА?!'] },
+  neighbor: { hp: 1, range: 700, speed: 150, sprite: null,      mv: 'run',  h: 74 },
+  cleaner:  { hp: 2, range: 260, speed: 118, sprite: 'cleaner', mv: 'walk', h: 76, shouts: ['Я ТОЛЬКО ПОМЫЛА!', 'НЕ ТОПЧИ!', 'ПО МОКРОМУ?!'] },
+  granny:   { hp: 1, range: 330, speed: 92,  sprite: 'granny',  mv: 'walk', h: 70, shouts: ['Я ТУТ ЗАНИМАЛА!', 'МНЕ ТОЛЬКО СПРОСИТЬ!', 'ВАС ТУТ НЕ СТОЯЛО!'] },
+  teacher:  { hp: 2, range: 280, speed: 124, sprite: 'teacher', mv: 'walk', h: 78, shouts: ['К ДИРЕКТОРУ!', 'ДНЕВНИК НА СТОЛ!', 'ДВА!'] },
+  worker:   { hp: 3, range: 240, speed: 104, sprite: 'worker',  mv: 'walk', h: 80, shouts: ['КАСКУ НАДЕНЬ!', 'ТУТ СТРОЙКА!', 'ЭЙ, БРИГАДИР!'] },
+};
+function makeEnemy(type, x, extra = {}) {
+  const et = ET[type];
+  return Object.assign({ type, variant: et.sprite || 'man', x, y: 13 * T - 66, w: 26, h: 66, vx: 0, vy: 0, face: -1, hp: et.hp, state: 'patrol',
+    stun: 0, t: (Math.floor(x / T) * 37 % 17) / 3, ko: false, rot: 0, vr: 0, onGround: false, wait: 0, dead: false, shout: 0 }, extra);
+}
+
+/* ---------------- уровни ---------------- */
+// зона: from — с какой колонки; ground/soil — земля снаружи и под ней; facade — стены; interior — фон комнат;
+// floor/floorTop — пол внутри; part/partEdge — перегородки; ow — полки [верх, бок]; label — вывеска; frame — косяк; crate/slab — ящики и плиты
+const Z = o => Object.assign({ ground: 'tile_ground', soil: 'tile_soil', interior: null, ow: ['#b07a48', '#7a4f2c'], label: '#f3e3c3', frame: '#6e5442',
+  crate: 'tile_crate', slab: 'tile_concrete', floorPattern: false, floor: '#6f6a64', floorTop: '#8d877f', part: '#6b5a4a', partEdge: '#4a3d31' }, o);
+const LEVELS = [
+  { id: 'district', name: 'Район', cols: 262, build: buildDistrict, win: 'ГЛАВНАЯ ДВЕРЬ ВЫНЕСЕНА',
+    zones: [
+      Z({ from: 0,   name: 'Двор',    bg: 'bg_yard', facade: 'tile_brick' }),
+      Z({ from: 60,  name: 'Подъезд', bg: 'bg_yard', facade: 'tile_panel',   floor: '#5e3b28', floorTop: '#8b5a3c', part: '#cfc6ae', partEdge: '#8f8670', interior: 'int_stair' }),
+      Z({ from: 122, name: 'Офис',    bg: 'bg_city', facade: 'tile_glass',   floor: '#3d4854', floorTop: '#5a6876', part: '#c3ccd1', partEdge: '#8a979e', interior: 'int_office', ow: ['#8d9aa4', '#56616a'], label: '#bfe6ee', frame: '#7d8a93' }),
+      Z({ from: 180, name: 'Банк',    bg: 'bg_city', facade: 'tile_granite', floor: '#b7a888', floorTop: '#efe6d3', part: '#d8c49a', partEdge: '#9c8656', interior: 'int_bank', ow: ['#e9dcc0', '#a8936a'], label: '#e9c46a', frame: '#b08d4a', floorPattern: true }),
+      Z({ from: 224, name: 'Финал',   bg: 'bg_boss', facade: 'tile_volcanic', ground: 'tile_volcanic', soil: 'tile_volcanic' }),
+    ],
+    boss: { img: 'door_boss', hp: 40, name: 'ГЛАВНАЯ ДВЕРЬ', taunt: 'НУ ДАВАЙ, ПОПРОБУЙ!', help: 'СОСЕДИ, НА ПОМОЩЬ!', minions: [['neighbor', 'man'], ['neighbor', 'lady']], proj: 'shock' } },
+  { id: 'mall', name: 'Торговый центр', cols: 223, build: buildMall, win: 'ТЦ ЗАКРЫТ НА РЕМОНТ',
+    zones: [
+      Z({ from: 0,   name: 'Парковка', bg: 'bg_mall', facade: 'tile_cladding', ground: 'tile_paving' }),
+      Z({ from: 38,  name: 'Галерея',  bg: 'bg_mall', facade: 'tile_cladding', ground: 'tile_paving', interior: 'int_mall', floor: '#c9bfb2', floorTop: '#efe7da', part: '#ece6dc', partEdge: '#a59c8f', ow: ['#dfe3e8', '#8f979f'], label: '#ffc7e6', frame: '#9aa3aa' }),
+      Z({ from: 100, name: 'Бутики',   bg: 'bg_mall', facade: 'tile_cladding', ground: 'tile_paving', interior: 'int_mall', floor: '#c9bfb2', floorTop: '#efe7da', part: '#ece6dc', partEdge: '#a59c8f', ow: ['#dfe3e8', '#8f979f'], label: '#ffc7e6', frame: '#9aa3aa', floorPattern: true }),
+      Z({ from: 139, name: 'Склад',    bg: 'bg_mall', facade: 'tile_cladding', ground: 'tile_paving', floor: '#5d564e', floorTop: '#7d746a', part: '#8a7a66', partEdge: '#5a4d3f', label: '#ffd23f' }),
+      Z({ from: 185, name: 'Финал',    bg: 'bg_mall', facade: 'tile_cladding', ground: 'tile_paving' }),
+    ],
+    boss: { img: 'door_boss_mall', hp: 44, name: 'ВРАЩАЮЩАЯСЯ ДВЕРЬ', taunt: 'ВХОД ЗАКРЫТ!', help: 'ОХРАНА!', minions: [['guard'], ['cleaner']], proj: 'cart' } },
+  { id: 'clinic', name: 'Поликлиника', cols: 226, build: buildClinic, win: 'ПРИЁМ ОКОНЧЕН',
+    zones: [
+      Z({ from: 0,   name: 'Двор',      bg: 'bg_clinic', facade: 'tile_plaster', ground: 'tile_snow', soil: 'tile_asphalt' }),
+      Z({ from: 34,  name: 'Первый этаж', bg: 'bg_clinic', facade: 'tile_plaster', ground: 'tile_snow', soil: 'tile_asphalt', interior: 'int_clinic', floor: '#7fa596', floorTop: '#a9cbbd', part: '#e9f0ec', partEdge: '#9db1a9', ow: ['#e3ebe7', '#98a9a2'], label: '#d5f2e3', frame: '#8fa7a0' }),
+      Z({ from: 96,  name: 'Кабинеты',  bg: 'bg_clinic', facade: 'tile_plaster', ground: 'tile_snow', soil: 'tile_asphalt', interior: 'int_clinic', floor: '#7fa596', floorTop: '#a9cbbd', part: '#e9f0ec', partEdge: '#9db1a9', ow: ['#e3ebe7', '#98a9a2'], label: '#d5f2e3', frame: '#8fa7a0', floorPattern: true }),
+      Z({ from: 140, name: 'Рентген',   bg: 'bg_clinic', facade: 'tile_cladding', ground: 'tile_snow', soil: 'tile_asphalt', interior: 'int_clinic', floor: '#6f7f86', floorTop: '#97a7ad', part: '#dfe5e8', partEdge: '#8d999f', ow: ['#e3ebe7', '#98a9a2'], label: '#ffe08a', frame: '#7c858b' }),
+      Z({ from: 188, name: 'Финал',     bg: 'bg_clinic', facade: 'tile_plaster', ground: 'tile_snow', soil: 'tile_asphalt' }),
+    ],
+    boss: { img: 'door_boss_clinic', hp: 46, name: 'РЕГИСТРАТУРА', taunt: 'ОКНО ЗАКРЫТО! ОБЕД!', help: 'СЛЕДУЮЩИЙ!', minions: [['granny'], ['granny']], proj: 'card' } },
+  { id: 'school', name: 'Школа', cols: 227, build: buildSchool, win: 'УРОКИ ОТМЕНЯЮТСЯ',
+    zones: [
+      Z({ from: 0,   name: 'Школьный двор', bg: 'bg_school', facade: 'tile_school', ground: 'tile_paving' }),
+      Z({ from: 33,  name: 'Коридор',  bg: 'bg_school', facade: 'tile_school', ground: 'tile_paving', interior: 'int_school', floor: '#8a5a36', floorTop: '#b97f4e', part: '#f1dcb8', partEdge: '#b38c5d', ow: ['#c9a36e', '#86663c'], label: '#ffe9a0', frame: '#86663c' }),
+      Z({ from: 97,  name: 'Спортзал', bg: 'bg_school', facade: 'tile_school', ground: 'tile_paving', interior: 'int_school', floor: '#a8743f', floorTop: '#d39a5c', part: '#e3e8ec', partEdge: '#8b98a3', ow: ['#d9b77a', '#8a6a40'], label: '#a8e49a', frame: '#3f7a3a', floorPattern: true }),
+      Z({ from: 141, name: 'Дирекция', bg: 'bg_school', facade: 'tile_school', ground: 'tile_paving', interior: 'int_school', floor: '#7a3a2c', floorTop: '#a4503c', part: '#efe0c2', partEdge: '#ad9064', ow: ['#c9a36e', '#86663c'], label: '#ffe9a0', frame: '#86663c' }),
+      Z({ from: 188, name: 'Финал',    bg: 'bg_school', facade: 'tile_school', ground: 'tile_paving' }),
+    ],
+    boss: { img: 'door_boss_school', hp: 48, name: 'ДИРЕКТОР', taunt: 'К ДИРЕКТОРУ, ЗНАЧИТ?!', help: 'ЗАВУЧ, СЮДА!', minions: [['teacher'], ['teacher']], proj: 'globe' } },
+  { id: 'factory', name: 'Стройка', cols: 232, build: buildFactory, win: 'ЗАВОД ВСТАЛ',
+    zones: [
+      Z({ from: 0,   name: 'Стройплощадка', bg: 'bg_factory', facade: 'tile_corrugated', ground: 'tile_gravel', crate: 'tile_hazard' }),
+      Z({ from: 38,  name: 'Бытовки', bg: 'bg_factory', facade: 'tile_corrugated', ground: 'tile_gravel', crate: 'tile_hazard', floor: '#4f4842', floorTop: '#6d645b', label: '#ffd23f' }),
+      Z({ from: 88,  name: 'Цех',     bg: 'bg_factory', facade: 'tile_corrugated', ground: 'tile_gravel', interior: 'int_factory', floor: '#4a4e52', floorTop: '#6c7176', part: '#8a8f94', partEdge: '#4f5459', ow: ['#e0b02a', '#6b5a1e'], label: '#ffd23f', frame: '#5a5f64', crate: 'tile_hazard', slab: 'tile_diamond' }),
+      Z({ from: 152, name: 'Склад',   bg: 'bg_factory', facade: 'tile_corrugated', ground: 'tile_gravel', interior: 'int_factory', floor: '#4a4e52', floorTop: '#6c7176', part: '#8a8f94', partEdge: '#4f5459', ow: ['#e0b02a', '#6b5a1e'], label: '#ffd23f', frame: '#5a5f64', crate: 'tile_hazard', slab: 'tile_diamond' }),
+      Z({ from: 193, name: 'Финал',   bg: 'bg_factory', facade: 'tile_corrugated', ground: 'tile_gravel', crate: 'tile_hazard' }),
+    ],
+    boss: { img: 'door_boss_factory', hp: 52, name: 'ГЕРМОВОРОТА', taunt: 'ДАВЛЕНИЕ В НОРМЕ!', help: 'БРИГАДА, ПОДЪЁМ!', minions: [['worker'], ['worker']], proj: 'barrel' } },
 ];
+let lvl = 0, LV = LEVELS[0], ZONES = LV.zones;
 function zoneOf(col) { let z = 0; for (let i = 0; i < ZONES.length; i++) if (col >= ZONES[i].from) z = i; return z; }
 
 let grid, doors, enemies, pickups, signs, checkpoints, buildings, decor, START, BOSS;
 let interiorMask;
 
 function buildLevel() {
+  LV = LEVELS[lvl]; ZONES = LV.zones; COLS = LV.cols;
   grid = []; for (let r = 0; r < ROWS; r++) grid.push(new Uint8Array(COLS));
   doors = []; enemies = []; pickups = []; signs = []; checkpoints = []; buildings = []; decor = [];
   let did = 0;
@@ -163,18 +254,37 @@ function buildLevel() {
     buildings.push({ x0, x1, roof, tall, label, zone: zoneOf(x0) });
   };
   const partition = (col, roof, type, extra) => { fill(col, col, roof + 1, 9, WALL); return door(col, 12, type, extra); };
-  const enemy = (type, col, extra = {}) => enemies.push(Object.assign({ type, x: col * T + 3, y: 13 * T - 66, w: 26, h: 66, vx: 0, vy: 0, face: -1,
-    hp: type === 'guard' ? 2 : 1, state: 'patrol', stun: 0, t: (col * 37 % 17) / 3, ko: false, rot: 0, vr: 0, onGround: false, wait: 0, dead: false, shout: 0, variant: 'guard' }, extra));
+  const enemy = (type, col, extra = {}) => enemies.push(makeEnemy(type, col * T + 3, extra));
   const handle = (col, row) => pickups.push({ type: 'handle', x: col * T + 8, y: row * T + 8, w: 16, h: 16, vx: 0, vy: 0, fixed: true, t: col * 0.7, taken: false, delay: 0 });
   const food = (col, row) => pickups.push({ type: 'shawarma', x: col * T + 5, y: row * T + 4, w: 22, h: 24, vx: 0, vy: 0, fixed: true, t: 0, taken: false, delay: 0 });
   const sign = (col, l1, l2, surf = 13) => signs.push({ x: col * T + 16, y: surf * T, l1, l2 });
   const cp = col => checkpoints.push({ x: col * T + 16, col, active: false });
   const prop = (col, name, h, surf = 13, dx = 0) => decor.push({ x: col * T + dx, y: surf * T, name, h });
+  const start = col => { START = { x: col * T, y: 13 * T }; };
+  // три ступени вверх: c, c+1, c+2 (верх последней — ряд 10)
+  const stairsUp = c => { fill(c, c, 12, 12, SLAB); fill(c + 1, c + 1, 11, 12, SLAB); fill(c + 2, c + 2, 10, 12, SLAB); };
+  // зал с люком: ступени, плита на ряду 9 до c1, глухой блок над правым краем — дальше только вниз через люк
+  const hatchRoom = (c0, c1, hatchCol) => { stairsUp(c0); fill(c0 + 3, c1, 9, 9, SLAB); fill(c1 - 7, c1, 5, 8, SLAB); door(hatchCol, 9, 'hatch'); };
+  // главная дверь уровня в крепости до правого края карты
+  const fortress = col => {
+    fill(col, COLS - 1, 0, 7, WALL); fill(col + 3, COLS - 1, 8, 12, WALL);
+    const b = LV.boss;
+    BOSS = { door: door(col, 12, 'boss', { img: b.img, hp: b.hp, maxHp: b.hp }), active: false, cd: 2.6, pending: 0, phase2: false, deadT: -1,
+      arenaL: (col - 27) * T, trigger: (col - 16) * T, camL: (col - 26) * T };
+    buildings.push({ x0: col, x1: COLS - 1, roof: 7, tall: true, label: '', zone: ZONES.length - 1, fortress: true });
+  };
 
   fill(0, COLS - 1, 13, 14, GROUND);
+  LV.build({ fill, door, building, partition, enemy, handle, food, sign, cp, prop, start, stairsUp, hatchRoom, fortress });
 
-  // Двор
-  START = { x: 3 * T, y: 13 * T };
+  interiorMask = []; for (let r = 0; r < ROWS; r++) interiorMask.push(new Int8Array(COLS).fill(-1));
+  for (let i = 0; i < buildings.length; i++) { const b = buildings[i]; if (b.fortress) continue;
+    for (let r = b.roof + 1; r <= 14; r++) for (let c = b.x0 + 1; c < b.x1; c++) interiorMask[r][c] = i; }
+}
+
+/* Уровень 1. Район: двор, подъезд, офис, банк */
+function buildDistrict({ fill, door, building, partition, enemy, handle, food, sign, cp, prop, start, fortress }) {
+  start(3);
   prop(1, 'p_bench', 30, 13, 4);
   sign(6, '← →  идти', '↑ / пробел — прыжок');
   sign(9, 'J / X — удар', 'двери надо ломать');
@@ -193,7 +303,6 @@ function buildLevel() {
   prop(54, 'p_boxes', 34);
   cp(59);
 
-  // Подъезд
   building(63, 119, 4, 'ПОДЪЕЗД 3');
   door(63, 12, 'podezd');
   sign(66, 'Соседи нервные.', 'Бей первым.');
@@ -215,7 +324,6 @@ function buildLevel() {
   door(119, 12, 'wood');
   cp(122);
 
-  // Офис
   building(125, 177, 4, 'БЦ «ГОРИЗОНТ»');
   door(125, 12, 'glass');
   prop(127, 'p_ficus', 40);
@@ -235,7 +343,6 @@ function buildLevel() {
   door(177, 12, 'glass');
   cp(180);
 
-  // Банк
   building(183, 221, 3, 'БАНК');
   door(183, 12, 'metal');
   sign(186, 'Сейф кулак не берёт', 'только рывок');
@@ -249,16 +356,290 @@ function buildLevel() {
   door(221, 12, 'metal');
   cp(224);
 
-  // Финал
   sign(227, 'ГЛАВНАЯ ДВЕРЬ', 'последняя');
   food(230, 12);
-  fill(252, 261, 0, 7, WALL); fill(255, 261, 8, 12, WALL);
-  BOSS = { door: door(252, 12, 'boss'), active: false, cd: 2.6, pending: 0, phase2: false, deadT: -1 };
-  buildings.push({ x0: 252, x1: 261, roof: 7, tall: true, label: '', zone: 4, fortress: true });
+  fortress(252);
+}
 
-  interiorMask = []; for (let r = 0; r < ROWS; r++) interiorMask.push(new Int8Array(COLS).fill(-1));
-  for (let i = 0; i < buildings.length; i++) { const b = buildings[i]; if (b.fortress) continue;
-    for (let r = b.roof + 1; r <= 14; r++) for (let c = b.x0 + 1; c < b.x1; c++) interiorMask[r][c] = i; }
+/* Уровень 2. Торговый центр: парковка, галерея в два этажа, бутики, склад */
+function buildMall({ fill, door, building, partition, enemy, handle, food, sign, cp, prop, start, stairsUp, hatchRoom, fortress }) {
+  start(3);
+  prop(1, 'p_cart', 32, 13, 2);
+  sign(6, 'ТЦ «МЕГА-ПАССАЖ»', 'скидки на двери −100%');
+  prop(9, 'p_cone', 24);
+  enemy('guard', 13);
+  fill(16, 18, 10, 10, ONEWAY); handle(16, 9); handle(17, 9); handle(18, 9);
+  fill(22, 24, 13, 14, EMPTY); handle(23, 10);
+  building(27, 33, 8, 'ЛАРЁК');
+  door(27, 12, 'shutter'); door(33, 12, 'fitting');
+  handle(29, 12); handle(30, 12); handle(31, 12);
+  prop(35, 'p_cart', 32);
+  cp(37);
+
+  building(39, 137, 4, 'ТЦ «МЕГА-ПАССАЖ»');
+  door(39, 12, 'auto');
+  prop(41, 'p_palm', 54);
+  enemy('cleaner', 45);
+  partition(48, 4, 'auto');
+  sign(51, 'Примерочные', 'хлипкие — бей подряд');
+  for (let i = 0; i < 5; i++) partition(54 + i * 2, 4, 'fitting', { plate: String(i + 1) });
+  handle(55, 12); handle(57, 12); handle(59, 12); handle(61, 12);
+  prop(64, 'p_mannequin', 58);
+  enemy('guard', 67);
+  stairsUp(70); fill(73, 96, 9, 9, ONEWAY);
+  handle(75, 8); handle(76, 8);
+  fill(80, 80, 5, 5, WALL); door(80, 8, 'shutter', { plate: '21' });
+  handle(83, 8); handle(84, 8);
+  fill(88, 88, 5, 5, WALL); door(88, 8, 'fitting', { plate: '22' });
+  prop(90, 'p_mannequin', 58, 9);
+  handle(93, 8); handle(94, 8);
+  door(78, 12, 'auto');
+  enemy('cleaner', 84);
+  prop(86, 'p_cart', 32);
+  door(92, 12, 'shutter', { plate: '12' });
+  food(95, 12);
+  cp(99);
+
+  partition(101, 4, 'auto');
+  sign(104, 'Бутики', 'витрины звенят');
+  prop(106, 'p_mannequin', 58);
+  fill(109, 110, 11, 12, CRATE); handle(109, 10); handle(110, 10);
+  enemy('guard', 113);
+  partition(116, 4, 'shutter', { plate: '14' });
+  fill(119, 121, 10, 10, ONEWAY); fill(123, 126, 8, 8, ONEWAY);
+  handle(120, 9); handle(123, 7); handle(124, 7); handle(125, 7); handle(126, 7);
+  enemy('cleaner', 124);
+  partition(129, 4, 'auto');
+  prop(131, 'p_palm', 54);
+  enemy('guard', 133);
+  door(137, 12, 'fire');
+  cp(139);
+
+  building(141, 183, 4, 'СКЛАД');
+  door(141, 12, 'shutter');
+  prop(143, 'p_boxes', 34);
+  sign(146, 'Склад', 'люк — удар сверху');
+  enemy('cleaner', 149);
+  fill(152, 153, 12, 12, CRATE); fill(153, 153, 11, 11, CRATE); handle(152, 11); handle(153, 10);
+  prop(155, 'p_cart', 32);
+  hatchRoom(158, 182, 166);
+  sign(163, '↓ в прыжке —', 'по люку', 9);
+  handle(169, 12); handle(170, 12); handle(171, 12);
+  door(174, 12, 'container');
+  enemy('guard', 178);
+  door(183, 12, 'fire');
+  cp(185);
+
+  sign(188, 'ВРАЩАЮЩАЯСЯ ДВЕРЬ', 'главная');
+  food(191, 12);
+  fortress(213);
+}
+
+/* Уровень 3. Поликлиника: зима, очередь, кабинеты, рентген */
+function buildClinic({ fill, door, building, partition, enemy, handle, food, sign, cp, prop, start, stairsUp, hatchRoom, fortress }) {
+  start(3);
+  prop(1, 'p_bench', 30, 13, 4);
+  sign(6, 'ПОЛИКЛИНИКА №3', 'приём без записи');
+  enemy('granny', 12);
+  fill(15, 17, 10, 10, ONEWAY); handle(15, 9); handle(16, 9); handle(17, 9);
+  fill(20, 22, 13, 14, EMPTY); handle(21, 10);
+  prop(25, 'p_cone', 24);
+  enemy('granny', 28);
+  cp(32);
+
+  building(35, 138, 4, 'ПОЛИКЛИНИКА №3');
+  door(35, 12, 'porthole');
+  prop(37, 'p_coat', 52);
+  prop(40, 'p_chairs', 30);
+  enemy('granny', 43); enemy('granny', 46);
+  sign(49, 'Очередь к терапевту', 'бабушки злые');
+  partition(52, 4, 'porthole');
+  prop(54, 'p_cooler', 44);
+  partition(57, 4, 'med', { plate: '101' });
+  enemy('cleaner', 60);
+  partition(63, 4, 'med', { plate: '102' });
+  handle(65, 12); handle(66, 12);
+  stairsUp(68); fill(71, 92, 9, 9, ONEWAY);
+  handle(73, 8); handle(74, 8);
+  fill(78, 78, 5, 5, WALL); door(78, 8, 'med', { plate: '201' });
+  handle(81, 8); handle(82, 8);
+  fill(86, 86, 5, 5, WALL); door(86, 8, 'med', { plate: '202' });
+  handle(89, 8); handle(90, 8);
+  prop(73, 'p_chairs', 30);
+  enemy('granny', 77);
+  door(82, 12, 'med', { plate: '103' });
+  enemy('cleaner', 87);
+  food(91, 12);
+  cp(95);
+
+  partition(98, 4, 'porthole');
+  sign(101, 'Хирургия', 'рывок — насквозь');
+  for (let i = 0; i < 5; i++) partition(104 + i * 2, 4, 'med', { plate: String(301 + i) });
+  handle(105, 12); handle(107, 12); handle(109, 12); handle(111, 12);
+  prop(115, 'p_cooler', 44);
+  enemy('granny', 118);
+  fill(121, 123, 10, 10, ONEWAY); fill(125, 128, 8, 8, ONEWAY);
+  handle(122, 9); handle(125, 7); handle(126, 7); handle(127, 7); handle(128, 7);
+  enemy('cleaner', 127);
+  partition(131, 4, 'porthole');
+  prop(133, 'p_chairs', 30);
+  door(138, 12, 'med');
+  cp(140);
+
+  building(142, 185, 4, 'РЕНТГЕН');
+  door(142, 12, 'fire');
+  sign(145, 'Свинцовые двери', 'кулак не берёт — рывок');
+  partition(149, 4, 'xray');
+  enemy('granny', 152); enemy('cleaner', 156);
+  hatchRoom(159, 184, 167);
+  sign(164, '↓ в прыжке —', 'по люку', 9);
+  handle(170, 12); handle(171, 12); handle(172, 12);
+  door(176, 12, 'xray');
+  food(180, 12);
+  door(185, 12, 'porthole');
+  cp(188);
+
+  sign(191, 'РЕГИСТРАТУРА', 'окно закрыто');
+  food(194, 12);
+  fortress(216);
+}
+
+/* Уровень 4. Школа: двор, коридор с классами, спортзал, дирекция */
+function buildSchool({ fill, door, building, partition, enemy, handle, food, sign, cp, prop, start, stairsUp, hatchRoom, fortress }) {
+  start(3);
+  sign(5, 'ШКОЛА №1', 'с Днём знаний!');
+  prop(8, 'p_bench', 30);
+  enemy('teacher', 13);
+  fill(16, 18, 10, 10, ONEWAY); fill(20, 22, 8, 8, ONEWAY);
+  handle(17, 9); handle(20, 7); handle(21, 7); handle(22, 7);
+  fill(25, 27, 13, 14, EMPTY); handle(26, 10);
+  enemy('cleaner', 29);
+  cp(31);
+
+  building(34, 95, 4, 'ШКОЛА №1');
+  door(34, 12, 'wood');
+  prop(36, 'p_coat', 52);
+  enemy('cleaner', 40);
+  partition(43, 4, 'class', { plate: '1А' });
+  prop(45, 'p_schooldesk', 36);
+  enemy('teacher', 48);
+  partition(51, 4, 'class', { plate: '2Б' });
+  stairsUp(54); fill(57, 80, 9, 9, ONEWAY);
+  handle(59, 8); handle(60, 8);
+  fill(64, 64, 5, 5, WALL); door(64, 8, 'class', { plate: '3В' });
+  prop(66, 'p_globe', 40, 9);
+  handle(69, 8); handle(70, 8);
+  fill(73, 73, 5, 5, WALL); door(73, 8, 'class', { plate: '4Г' });
+  handle(77, 8); handle(78, 8);
+  prop(59, 'p_schooldesk', 36);
+  enemy('teacher', 62);
+  door(68, 12, 'class', { plate: '5А' });
+  prop(71, 'p_schooldesk', 36);
+  enemy('teacher', 76);
+  food(80, 12);
+  sign(84, 'Кабинет физики', 'рывок — насквозь');
+  for (let i = 0; i < 3; i++) partition(87 + i * 2, 4, 'class', { plate: (6 + i) + 'А' });
+  door(95, 12, 'class');
+  cp(97);
+
+  building(99, 139, 2, 'СПОРТЗАЛ');
+  door(99, 12, 'gym');
+  sign(102, 'Спортзал', 'козёл — не дверь');
+  fill(105, 106, 11, 12, CRATE); handle(105, 10); handle(106, 10);
+  enemy('teacher', 109);
+  fill(112, 112, 12, 12, CRATE);
+  fill(115, 117, 10, 10, ONEWAY); fill(119, 121, 8, 8, ONEWAY); fill(123, 126, 6, 6, ONEWAY);
+  handle(116, 9); handle(119, 7); handle(120, 7); handle(123, 5); handle(124, 5); handle(125, 5); handle(126, 5);
+  enemy('teacher', 120);
+  partition(129, 2, 'gym');
+  food(131, 12);
+  enemy('cleaner', 134);
+  door(139, 12, 'gym');
+  cp(141);
+
+  building(143, 185, 4, 'ДИРЕКЦИЯ');
+  door(143, 12, 'fire');
+  partition(147, 4, 'class', { plate: 'ЗАВ' });
+  enemy('teacher', 151); enemy('cleaner', 155);
+  hatchRoom(158, 184, 166);
+  sign(163, '↓ в прыжке —', 'по люку', 9);
+  handle(169, 12); handle(170, 12); handle(171, 12);
+  door(175, 12, 'gym');
+  enemy('teacher', 179);
+  door(185, 12, 'fire');
+  cp(188);
+
+  sign(191, 'КАБИНЕТ ДИРЕКТОРА', 'без стука не входить');
+  food(194, 12);
+  fortress(217);
+}
+
+/* Уровень 5. Стройка и завод: ночь, бытовки, цех, склад */
+function buildFactory({ fill, door, building, partition, enemy, handle, food, sign, cp, prop, start, stairsUp, hatchRoom, fortress }) {
+  start(3);
+  sign(5, 'СТРОЙКА', 'посторонним вход воспрещён');
+  prop(8, 'p_cone', 24); prop(10, 'p_cone', 24, 13, 10);
+  enemy('worker', 14);
+  fill(17, 18, 11, 12, CRATE); handle(17, 10); handle(18, 10);
+  prop(20, 'p_spool', 40);
+  fill(24, 26, 13, 14, EMPTY); handle(25, 10);
+  prop(29, 'p_cement', 40);
+  enemy('worker', 32);
+  cp(36);
+
+  building(39, 46, 8, 'БЫТОВКА');
+  door(39, 12, 'cabin'); door(46, 12, 'cabin');
+  handle(41, 12); handle(42, 12); handle(43, 12); handle(44, 12);
+  prop(48, 'p_barrel', 36);
+  building(51, 60, 8, 'КОНТЕЙНЕР');
+  door(51, 12, 'container'); door(60, 12, 'container');
+  fill(55, 56, 12, 12, CRATE); handle(55, 11); handle(56, 11);
+  enemy('worker', 64);
+  fill(67, 69, 10, 10, ONEWAY); fill(71, 74, 8, 8, ONEWAY);
+  handle(68, 9); handle(71, 7); handle(72, 7); handle(73, 7); handle(74, 7);
+  building(77, 84, 8, 'БЫТОВКА');
+  door(77, 12, 'cabin'); door(84, 12, 'cabin');
+  food(80, 12);
+  cp(87);
+
+  building(89, 150, 4, 'ЦЕХ №2');
+  door(89, 12, 'fire');
+  sign(92, 'Ворота в полоску', 'только рывок');
+  partition(96, 4, 'gate');
+  enemy('worker', 100);
+  prop(103, 'p_barrel', 36);
+  stairsUp(106); fill(109, 131, 9, 9, ONEWAY);
+  handle(111, 8); handle(112, 8);
+  fill(116, 116, 5, 5, WALL); door(116, 8, 'fire');
+  handle(119, 8); handle(120, 8);
+  fill(124, 124, 5, 5, WALL); door(124, 8, 'container');
+  handle(127, 8); handle(128, 8);
+  enemy('worker', 113);
+  fill(119, 120, 12, 12, CRATE);
+  door(122, 12, 'gate');
+  enemy('worker', 126);
+  prop(129, 'p_spool', 40);
+  partition(135, 4, 'gate');
+  food(138, 12);
+  partition(142, 4, 'fire');
+  prop(145, 'p_cement', 40);
+  door(150, 12, 'gate');
+  cp(152);
+
+  building(154, 190, 4, 'СКЛАД');
+  door(154, 12, 'container');
+  enemy('worker', 158);
+  hatchRoom(161, 189, 170);
+  sign(167, '↓ в прыжке —', 'по люку', 9);
+  handle(173, 12); handle(174, 12); handle(175, 12);
+  door(178, 12, 'gate');
+  enemy('worker', 183);
+  door(190, 12, 'container');
+  cp(193);
+
+  sign(196, 'ГЕРМОВОРОТА', 'последние');
+  food(199, 12);
+  fortress(222);
 }
 
 const tileAt = (c, r) => (c < 0 || c >= COLS) ? WALL : (r < 0 || r >= ROWS) ? EMPTY : grid[r][c];
@@ -333,6 +714,19 @@ function noise(dur, vol, ftype, f0, f1, q = 1, delay = 0) {
   const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
   s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
 }
+// голос Фёдора: пила через два полосовых фильтра-«гласных», с дрожью
+function voice(dur, f0, f1, vol, formant = 1100, delay = 0, vib = 8) {
+  if (!ac) return; const t = ac.currentTime + delay;
+  const o = ac.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur);
+  const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = vib; lg.gain.value = f0 * 0.05; lfo.connect(lg); lg.connect(o.frequency);
+  const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = formant; f.Q.value = 1.4;
+  const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = formant * 2.6; f2.Q.value = 2;
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0008, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.04);
+  g.gain.setValueAtTime(vol, t + Math.max(0.05, dur - 0.08)); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(f); o.connect(f2); f.connect(g); f2.connect(g); g.connect(master);
+  o.start(t); o.stop(t + dur + 0.03); lfo.start(t); lfo.stop(t + dur + 0.03);
+}
 function sfx(n) {
   if (!ac || muted) return;
   switch (n) {
@@ -364,24 +758,33 @@ function sfx(n) {
     case 'slam': tone('sine', 70, 30, 0.5, 0.7); noise(0.4, 0.45, 'lowpass', 900, 150); break;
     case 'boss': tone('sawtooth', 110, 55, 0.9, 0.12); tone('sawtooth', 116, 58, 0.9, 0.1); break;
     case 'win': [392, 523, 659, 784, 1046].forEach((f, i) => tone('triangle', f, f, 0.22, 0.1, i * 0.11)); break;
+    case 'ultready': [659, 880, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.16, 0.09, i * 0.07)); break;
+    case 'scream': voice(1.1, 560, 720, 0.7, 1100); voice(1.1, 570, 735, 0.35, 1300, 0, 11); voice(0.5, 700, 760, 0.5, 1150, 1.15); break;
+    case 'cry': voice(0.2, 430, 470, 0.6, 520); voice(0.5, 580, 400, 0.7, 1100, 0.18, 6); break;
+    case 'fedboom': tone('sine', 70, 25, 0.7, 0.9); noise(0.6, 0.6, 'lowpass', 1400, 120); tone('triangle', 180, 60, 0.3, 0.3); break;
   }
 }
 
 /* ---------------- состояние игры ---------------- */
 const P = { w: 24, h: 70 };
-let stats, cpIndex, combo, lastBreak, particles, chunks, popups, waves, timeScale, slowT, hitstop, shake, cam, state, titleT, winT, fadeT, sched;
-const input = { left: false, right: false, jump: false, down: false, punch: false, dash: false };
-const buf = { jump: 0, punch: 0, dash: 0, down: 0 };
+let stats, cpIndex, combo, lastBreak, particles, chunks, popups, waves, timeScale, slowT, hitstop, shake, cam, state, titleT, winT, fadeT, sched, bannerT = 0;
+const input = { left: false, right: false, jump: false, down: false, punch: false, dash: false, ult: false };
+const buf = { jump: 0, punch: 0, dash: 0, down: 0, ult: 0 };
+// пройденные уровни — только в этом браузере
+let doneLv = {};
+try { doneLv = JSON.parse(localStorage.getItem('valik-done') || '{}') || {}; } catch (e) {}
+function markDone(id) { doneLv[id] = true; try { localStorage.setItem('valik-done', JSON.stringify(doneLv)); } catch (e) {} }
 
 function resetPlayer(x, y) {
   Object.assign(P, { x, y: y - P.h, vx: 0, vy: 0, face: 1, onGround: false, coyote: 0, punchT: -1, punchCD: 0, punchHit: false, punchArm: 0,
     dashT: 0, dashCD: 0, airDash: false, pound: 0, poundT: 0, hurtT: 0, hp: 3, animT: 0, runPh: 0, squash: 0, dead: false, deadT: 0, drop: 0, standDoor: null, wasGround: false });
 }
-function newGame() {
+function newGame(n = lvl) {
+  lvl = Math.max(0, Math.min(LEVELS.length - 1, n));
   buildLevel();
   stats = { doors: 0, total: doors.length, damage: 0, handles: 0, kos: 0, deaths: 0, time: 0, maxCombo: 0 };
   cpIndex = -1; combo = 0; lastBreak = -9; shownDamage = 0; particles = []; chunks = []; popups = []; waves = []; sched = [];
-  timeScale = 1; slowT = 0; hitstop = 0; shake = 0; winT = -1; fadeT = 0;
+  timeScale = 1; slowT = 0; hitstop = 0; shake = 0; winT = -1; fadeT = 0; ult = 0; FED = null; ultFlash = 0; bannerT = 3;
   resetPlayer(START.x, START.y);
   cam = { x: 0 };
 }
@@ -415,13 +818,13 @@ const MAT_COLORS = {
   boss: ['#8f2a22', '#b23a2c', '#e8b23a', '#ffd86b', '#5e1a16'],
 };
 
-function hitDoor(d, src, dir) {
-  const t = DT[d.type]; const dmg = t[src] || 0;
+function hitDoor(d, src, dir, force) {
+  const t = DT[d.type]; const dmg = force || t[src] || 0;
   const cx = d.x + d.w / 2, cy = d.y + d.h * d.hitY;
   if (dmg <= 0) {
     sfx('clang'); addShake(3); addHitstop(0.04); d.wobble = 0.4;
     burstParticles(cx - dir * d.w / 2, cy, 8, { speed: [120, 320], life: [0.15, 0.35], size: [2, 3], colors: ['#fff6c8', '#ffd27a'], kind: 'spark', g: 600 });
-    if (!d.hinted) { d.hinted = true; popup(cx, d.y - 14, d.type === 'vault' ? 'ТОЛЬКО РЫВОК!' : 'НЕ БЕРЁТ!', 'small', '#ffd27a'); }
+    if (!d.hinted) { d.hinted = true; popup(cx, d.y - 14, t.dash > 0 ? 'ТОЛЬКО РЫВОК!' : 'НЕ БЕРЁТ!', 'small', '#ffd27a'); }
     return 'block';
   }
   d.hp -= dmg; d.wobble = 1; d.flash = 0.1;
@@ -455,18 +858,17 @@ function breakDoor(d, dir, src) {
   if (m === 'boss') { sfx('breakmetal'); sfx('breakwood'); }
   addShake(m === 'boss' ? 16 : m === 'wood' ? 6 : 9); addHitstop(m === 'boss' ? 0.2 : 0.075);
   if (d.neighbor) sched.push({ t: 0.35, fn: () => spawnNeighbor(d) });
-  if (d.type === 'boss') { slowT = 1.4; BOSS.deadT = 0; sfx('win'); popup(cx, d.y - 40, 'ДВЕРЬ ВЫНЕСЕНА!', 'burst', '#ffd86b'); }
+  if (d.type !== 'boss' && src !== 'ult') addUlt(ULT_DOOR);
+  if (d.type === 'boss') { slowT = 1.4; BOSS.deadT = 0; sfx('win'); popup(cx, d.y - 40, 'ДВЕРЬ ВЫНЕСЕНА!', 'burst', '#ffd86b'); markDone(LV.id); }
 }
 function spawnNeighbor(d) {
   const lady = d.neighbor === 'lady';
-  const e = { type: 'neighbor', variant: lady ? 'lady' : 'man', x: d.x + 3, y: d.y + d.h - 66, w: 26, h: 66, vx: 0, vy: -200, face: P.x < d.x ? -1 : 1,
-    hp: 1, state: 'chase', stun: 0, t: 0, ko: false, rot: 0, vr: 0, onGround: false, wait: 0.45, dead: false, shout: 0 };
-  enemies.push(e);
+  enemies.push(makeEnemy('neighbor', d.x + 3, { variant: lady ? 'lady' : 'man', y: d.y + d.h - 66, vy: -200, face: P.x < d.x ? -1 : 1, state: 'chase', wait: 0.45, t: 0 }));
   popup(d.x + 16, d.y - 20, lady ? pick(['ДВЕРЬ НОВАЯ БЫЛА!', 'Я ПОЛИЦИЮ ВЫЗОВУ!']) : pick(['ЭЙ, ТЫ ЧЁ?!', 'МОЯ ДВЕРЬ!']), 'shout', '#fff');
   sfx('shout');
 }
 function spawnChunks(d, dir, src) {
-  const t = DT[d.type]; const m = t.mat; const im = IMG[t.img];
+  const t = DT[d.type]; const m = t.mat; const im = IMG[d.img || t.img];
   const add = (fx, fy, fw, fh, vx, vy, vr, life = 2.6) => chunks.push({ im, fx, fy, fw, fh, x: d.x + (fx + fw / 2) * d.w, y: d.y + (fy + fh / 2) * d.h,
     w: fw * d.w, h: fh * d.h, vx, vy, rot: 0, vr, life, max: life, rest: 0, color: MAT_COLORS[m][0] });
   if (d.type === 'hatch') { add(0, 0, 0.5, 1, -60, 80, -3); add(0.5, 0, 0.5, 1, 60, 80, 3); return; }
@@ -482,17 +884,17 @@ function spawnChunks(d, dir, src) {
   }
 }
 
-function hitEnemy(e, dmg, dir) {
+function hitEnemy(e, dmg, dir, fed) {
   if (e.ko || e.dead) return;
   e.hp -= dmg; sfx('punchbody'); addHitstop(0.05); addShake(3);
   burstParticles(e.x + e.w / 2, e.y + 24, 7, { speed: [100, 260], life: [0.2, 0.4], size: [2, 4], colors: ['#fff6c8', '#ffd27a'], kind: 'spark', g: 300 });
   if (e.hp <= 0) {
-    e.ko = true; e.vx = dir * 430; e.vy = -500; e.vr = dir * 9; stats.kos++;
+    e.ko = true; e.vx = dir * 430; e.vy = -500; e.vr = dir * 9; stats.kos++; if (!fed) addUlt(ULT_KO);
     popup(e.x + e.w / 2, e.y - 8, pick(['НОКАУТ!', 'ВЫРУБЛЕН!', 'ПОКА!']), 'small', '#ffd27a');
   } else { e.stun = 0.65; e.vx = dir * 300; e.vy = -220; }
 }
 function hurtPlayer(dir) {
-  if (P.hurtT > 0 || P.dead || P.dashT > 0 || state !== 'play') return;
+  if (P.hurtT > 0 || P.dead || P.dashT > 0 || state !== 'play' || FED) return;
   P.hp--; P.hurtT = 1.3; P.vx = dir * 290; P.vy = -380; P.pound = 0; P.punchT = -1;
   sfx('hurt'); addShake(7); addHitstop(0.08);
   if (P.hp <= 0) killPlayer(false);
@@ -526,6 +928,7 @@ function stepPlayer(dt) {
   }
   if (buf.down > 0 && !p.onGround && !p.pound && p.dashT <= 0) { buf.down = 0; p.pound = 1; p.poundT = 0.11; p.punchT = -1; }
   if (buf.down > 0 && p.onGround && p.standOneway) { buf.down = 0; p.drop = 0.25; p.onGround = false; }
+  if (buf.ult > 0) { buf.ult = 0; startUlt(); }
 
   if (p.dashT > 0) {
     p.dashT -= dt; p.vx = p.face * DASH_V; p.vy = 0;
@@ -606,7 +1009,7 @@ function stepPlayer(dt) {
   }
   p.wasGround = p.onGround;
   if (p.onGround && Math.abs(p.vx) > 5) p.runPh += Math.abs(p.vx) * dt * 0.06;
-  if (BOSS.active && !BOSS.door.broken && p.x < 225 * T) { p.x = 225 * T; p.vx = Math.max(0, p.vx); }
+  if (BOSS.active && !BOSS.door.broken && p.x < BOSS.arenaL) { p.x = BOSS.arenaL; p.vx = Math.max(0, p.vx); }
   if (p.y > VH + 60) killPlayer(true);
 
   for (const c of checkpoints) {
@@ -629,12 +1032,12 @@ function stepEnemies(dt) {
     else if (e.wait > 0) { e.wait -= dt; e.vx = 0; }
     else {
       const dx = pcx - ecx, dy = (P.y + P.h) - (e.y + e.h);
-      const range = e.type === 'guard' ? 230 : 700;
-      const sees = !P.dead && Math.abs(dx) < range && Math.abs(dy) < 80;
+      const et = ET[e.type];
+      const sees = !P.dead && Math.abs(dx) < et.range && Math.abs(dy) < 80;
       if (sees) {
-        if (e.state !== 'chase' && e.type === 'guard') { popup(ecx, e.y - 10, pick(['СТОЯТЬ!', 'ПРОПУСК!', 'КУДА?!']), 'shout', '#fff'); sfx('shout'); }
+        if (e.state !== 'chase' && et.shouts) { popup(ecx, e.y - 10, pick(et.shouts), 'shout', '#fff'); sfx('shout'); }
         e.state = 'chase'; if (Math.abs(dx) > 6) e.face = Math.sign(dx);
-        e.vx = e.face * (e.type === 'guard' ? 112 : 150);
+        e.vx = e.face * et.speed;
       } else { e.state = 'patrol'; e.vx = e.face * 45; }
       if (e.onGround) {
         const fx = e.face > 0 ? e.x + e.w + 3 : e.x - 3; const fy = e.y + e.h + 4;
@@ -679,9 +1082,9 @@ function stepPickups(dt) {
 
 function stepBoss(dt) {
   const d = BOSS.door;
-  if (!BOSS.active && P.x > 236 * T && !d.broken) {
+  if (!BOSS.active && P.x > BOSS.trigger && !d.broken) {
     BOSS.active = true; sfx('boss'); addShake(6);
-    popup(d.x + d.w / 2, d.y - 24, 'НУ ДАВАЙ, ПОПРОБУЙ!', 'shout', '#ffb3a1');
+    popup(d.x + d.w / 2, d.y - 24, LV.boss.taunt, 'shout', '#ffb3a1');
   }
   if (d.broken) {
     if (BOSS.deadT >= 0) { BOSS.deadT += dt; if (BOSS.deadT > 2.2 && state === 'play') { state = 'win'; winT = 0; } }
@@ -698,14 +1101,14 @@ function stepBoss(dt) {
   if (BOSS.pending > 0) { BOSS.pending -= dt; if (BOSS.pending <= 0) slam(k); }
   if (!BOSS.phase2 && k >= 0.5) {
     BOSS.phase2 = true;
-    popup(d.x + d.w / 2, d.y - 24, 'СОСЕДИ, НА ПОМОЩЬ!', 'shout', '#ffb3a1');
-    const l = Math.max(226 * T, cam.x + 30);
-    for (const [i, v] of [[0, 'man'], [1, 'lady']]) enemies.push({ type: 'neighbor', variant: v, x: l + i * 60, y: 13 * T - 66, w: 26, h: 66, vx: 0, vy: 0, face: 1, hp: 1, state: 'chase', stun: 0, t: 0, ko: false, rot: 0, vr: 0, onGround: false, wait: 0.6 + i * 0.3, dead: false, shout: 0 });
+    popup(d.x + d.w / 2, d.y - 24, LV.boss.help, 'shout', '#ffb3a1');
+    const l = Math.max(BOSS.camL, cam.x + 30);
+    LV.boss.minions.forEach(([type, variant], i) => enemies.push(makeEnemy(type, l + i * 60, Object.assign({ face: 1, state: 'chase', wait: 0.6 + i * 0.3, t: 0 }, variant ? { variant } : {}))));
   }
 }
 function slam(k) {
   const d = BOSS.door; d.slam = 0.3; sfx('slam'); addShake(5);
-  waves.push({ x: d.x - 26, y: 13 * T - 26, w: 26, h: 26, vx: -(270 + k * 170), t: 0 });
+  waves.push({ x: d.x - 26, y: 13 * T - 26, w: 26, h: 26, vx: -(270 + k * 170), t: 0, kind: LV.boss.proj });
   burstParticles(d.x, 13 * T, 10, { angle: Math.PI, spread: 0.6, speed: [60, 200], life: [0.4, 0.8], size: [8, 14], colors: ['rgba(200,150,140,0.5)'], kind: 'dust', g: -50, drag: 2 });
 }
 function stepWaves(dt) {
@@ -714,7 +1117,62 @@ function stepWaves(dt) {
     if (Math.random() < 0.5) burstParticles(w.x + w.w / 2, w.y + w.h, 1, { angle: -Math.PI / 2, spread: 0.8, speed: [30, 90], life: [0.3, 0.5], size: [6, 10], colors: ['rgba(255,160,120,0.45)'], kind: 'dust', g: -30, drag: 2 });
     if (!P.dead && overlap(w, P)) hurtPlayer(-1);
   }
-  waves = waves.filter(w => w.x > 225 * T);
+  waves = waves.filter(w => w.x > BOSS.arenaL);
+}
+
+/* ---------------- ульта: прибегает Фёдор ---------------- */
+const FED_H = 92, ULT_DOOR = 0.1, ULT_KO = 0.12;
+let ult = 0, FED = null, ultFlash = 0;
+function addUlt(v) {
+  if (FED || ult >= 1) return;
+  ult = Math.min(1, ult + v);
+  if (ult >= 1) { sfx('ultready'); popup(P.x + P.w / 2, P.y - 34, 'ФЁДОР ГОТОВ!', 'combo', '#8ef07e'); }
+}
+function startUlt() {
+  if (ult < 1 || FED || P.dead || state !== 'play') return;
+  ult = 0;
+  let stopX = cam.x + VW * 0.7;
+  if (BOSS.active && !BOSS.door.broken) stopX = Math.min(stopX, BOSS.door.x - 40);
+  FED = { phase: 'in', x: cam.x - 60, t: 0, pt: 0.15, face: 1, stopX, boom: false };
+  ultFlash = 0.3; slowT = Math.max(slowT, 0.2); addShake(6); sfx('scream');
+  popup(cam.x + VW / 2, 150, 'ФЁДОР!', 'burst', '#8ef07e');
+}
+// всё, что Фёдор задел в полосе [x0, x1] и что видно на экране: двери (кроме главной) и враги
+function fedorSmash(x0, x1) {
+  const a = Math.max(x0, cam.x - 10), b = Math.min(x1, cam.x + VW + 10);
+  for (const d of doors) if (!d.broken && d.type !== 'boss' && d.x + d.w >= a && d.x <= b) breakDoor(d, 1, 'ult');
+  for (const e of enemies) if (!e.ko && !e.dead && e.x + e.w >= a && e.x <= b) hitEnemy(e, 99, 1, true);
+}
+function stepFedor(dt) {
+  const f = FED; if (!f) return;
+  f.t += dt; f.pt -= dt;
+  const gy = 13 * T;
+  if (f.phase === 'in') {
+    const px = f.x; f.x = Math.min(f.stopX, f.x + 860 * dt);
+    fedorSmash(px - 30, f.x + 34);
+    if (Math.random() < 0.5) burstParticles(f.x - 10, gy, 1, { angle: -Math.PI / 2 - 0.6, spread: 0.6, speed: [60, 160], life: [0.3, 0.6], size: [7, 13], colors: ['rgba(235,225,205,0.55)'], kind: 'dust', g: -40, drag: 2 });
+    if (f.pt <= 0) { f.pt = 0.3; popup(f.x + rnd(-6, 26), gy - FED_H - 14 - rnd(0, 24), pick(['А-А-А!', 'А-А-А-А!', 'Ы-Ы-Ы!', 'БАХ!', 'ДАЙ!']), 'shout', '#fff'); }
+    if (f.x >= f.stopX) { f.phase = 'smash'; f.t = 0; }
+  } else if (f.phase === 'smash') {
+    if (!f.boom && f.t >= 0.62) {
+      f.boom = true;
+      fedorSmash(cam.x - 10, cam.x + VW + 10);
+      const bd = BOSS.door;
+      if (BOSS.active && !bd.broken && bd.x < cam.x + VW + 40) { bd.hitY = 0.8; hitDoor(bd, 'ult', 1, Math.ceil(bd.maxHp * 0.3)); }
+      sfx('fedboom'); addShake(18); addHitstop(0.12); slowT = Math.max(slowT, 0.5); waves = [];
+      burstParticles(f.x, gy, 40, { angle: -Math.PI / 2, spread: 1.5, speed: [120, 420], life: [0.5, 1.1], size: [9, 18], colors: ['rgba(235,225,205,0.6)', 'rgba(255,240,200,0.5)'], kind: 'dust', g: -80, drag: 2 });
+      burstParticles(f.x, gy - 10, 24, { speed: [200, 600], life: [0.3, 0.7], size: [2, 4], colors: ['#fff6c8', '#ffd27a', '#8ef07e'], kind: 'spark', g: 400 });
+      popup(f.x, gy - FED_H - 40, 'БУ-БУХ!', 'burst', '#8ef07e');
+    }
+    if (f.t >= 1.05) { f.phase = 'sit'; f.t = 0; sfx('cry'); popup(f.x, gy - FED_H - 10, 'УА-А-А!', 'shout', '#fff'); }
+  } else if (f.phase === 'sit') {
+    if (f.t >= 0.7) { f.phase = 'out'; f.t = 0; f.face = -1; f.pt = 0.3; }
+  } else {
+    f.x -= 620 * dt;
+    if (f.pt <= 0) { f.pt = 0.55; sfx('cry'); popup(f.x - 10, gy - FED_H - 12 - rnd(0, 20), pick(['УА-А-А!', 'МА-А-МА!', 'У-У-У!', 'ХНЫ-Ы!']), 'shout', '#fff'); }
+    if (Math.random() < 0.35) burstParticles(f.x + 8, gy - FED_H * 0.8, 1, { angle: -Math.PI / 2 + 0.6, spread: 0.5, speed: [80, 160], life: [0.4, 0.7], size: [3, 4], colors: ['#7fd3ff', '#bfeaff'], kind: 'dust', g: 900 });
+    if (f.x < cam.x - 140) FED = null;
+  }
 }
 
 function stepFx(dt) {
@@ -740,7 +1198,7 @@ function stepFx(dt) {
 
 function step(dt) {
   stats.time += dt;
-  stepPlayer(dt); stepEnemies(dt); stepPickups(dt); stepBoss(dt); stepWaves(dt); stepFx(dt);
+  stepPlayer(dt); stepEnemies(dt); stepPickups(dt); stepBoss(dt); stepWaves(dt); stepFedor(dt); stepFx(dt);
   enemies = enemies.filter(e => !e.dead);
 }
 
@@ -761,7 +1219,7 @@ function resize() {
 }
 function prescaleTiles() {
   const px = Math.max(8, Math.ceil(T * S * DPR));
-  for (const n of ['tile_ground','tile_soil','tile_brick','tile_panel','tile_glass','tile_granite','tile_crate','tile_concrete','tile_volcanic']) {
+  for (const n of TILE_NAMES) {
     const im = IMG[n]; if (!im) continue;
     const c = document.createElement('canvas'); c.width = px; c.height = px;
     const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, px, px); TILE_C[n] = c;
@@ -769,7 +1227,7 @@ function prescaleTiles() {
 }
 function updateCamera(dt) {
   let target = P.x + P.w / 2 - VW * 0.4 + P.face * 30;
-  if (BOSS && BOSS.active) target = Math.max(target, 226 * T);
+  if (BOSS && BOSS.active) target = Math.max(target, BOSS.camL);
   cam.x += (target - cam.x) * Math.min(1, dt * 5.5);
   cam.x = Math.max(0, Math.min(COLS * T - VW, cam.x));
 }
@@ -785,6 +1243,8 @@ function drawBg(g, cx) {
   }
   drawBgLayer(g, cur, cx, 1);
 }
+const BG_TINT = { bg_city: 'rgba(30,20,50,0.38)', bg_boss: 'rgba(20,5,15,0.25)', bg_mall: 'rgba(30,15,45,0.3)', bg_clinic: 'rgba(30,35,60,0.22)',
+  bg_school: 'rgba(40,30,20,0.2)', bg_factory: 'rgba(20,10,25,0.3)' };
 function drawBgLayer(g, name, cx, alpha) {
   const im = IMG[name];
   g.globalAlpha = alpha;
@@ -795,7 +1255,7 @@ function drawBgLayer(g, name, cx, alpha) {
   for (let x = n * w - off; x < VW; x += w, n++) {
     if (n % 2) { g.save(); g.translate(x + w, 0); g.scale(-1, 1); g.drawImage(im, 4, 0, iw, ih, -0.5, 0, w + 1, h); g.restore(); } else g.drawImage(im, 4, 0, iw, ih, x - 0.5, 0, w + 1, h);
   }
-  g.fillStyle = name === 'bg_city' ? 'rgba(30,20,50,0.38)' : name === 'bg_boss' ? 'rgba(20,5,15,0.25)' : 'rgba(40,20,30,0.18)';
+  g.fillStyle = BG_TINT[name] || 'rgba(40,20,30,0.18)';
   g.fillRect(0, 0, VW, VH);
   g.globalAlpha = 1;
 }
@@ -835,11 +1295,10 @@ function drawTiles(g, x0, x1) {
       if (inside && r === 13) {
         g.fillStyle = z.floor; g.fillRect(x, y, T + ov, T + ov);
         { g.fillStyle = z.floorTop; g.fillRect(x, y, T + ov, 7); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x, y + 7, T + ov, 2);
-          if (zoneOf(c) === 3 && (c + r) % 2 === 0) { g.fillStyle = 'rgba(120,100,70,0.25)'; g.fillRect(x, y + 9, T + ov, T - 9); } }
+          if (z.floorPattern && (c + r) % 2 === 0) { g.fillStyle = 'rgba(120,100,70,0.25)'; g.fillRect(x, y + 9, T + ov, T - 9); } }
       } else {
-        const zi = zoneOf(c);
         const top = r === 0 || grid[r - 1][c] !== GROUND;
-        const tc = zi === 4 ? 'tile_volcanic' : (top && !inside) ? 'tile_ground' : 'tile_soil';
+        const tc = (top && !inside) ? z.ground : z.soil;
         if (TILE_C[tc]) g.drawImage(TILE_C[tc], x, y, T + ov, T + ov); else { g.fillStyle = top ? '#55585e' : '#5b3a26'; g.fillRect(x, y, T + ov, T + ov); }
       }
     } else if (v === WALL) {
@@ -861,14 +1320,12 @@ function drawTiles(g, x0, x1) {
         if (b && b.fortress && (r % 2 === 0) && (c % 2 === 1) && r < 7) { g.fillStyle = hash(c, r) > 0.4 ? '#ff3b3b' : '#4a1a1f'; g.fillRect(x + 10, y + 8, 12, 16); }
       }
     } else if (v === CRATE) {
-      if (TILE_C.tile_crate) g.drawImage(TILE_C.tile_crate, x, y, T + ov, T + ov); else { g.fillStyle = '#a8713f'; g.fillRect(x, y, T, T); }
+      if (TILE_C[z.crate]) g.drawImage(TILE_C[z.crate], x, y, T + ov, T + ov); else { g.fillStyle = '#a8713f'; g.fillRect(x, y, T, T); }
     } else if (v === SLAB) {
-      if (TILE_C.tile_concrete) g.drawImage(TILE_C.tile_concrete, x, y, T + ov, T + ov); else { g.fillStyle = '#8a8580'; g.fillRect(x, y, T, T); }
+      if (TILE_C[z.slab]) g.drawImage(TILE_C[z.slab], x, y, T + ov, T + ov); else { g.fillStyle = '#8a8580'; g.fillRect(x, y, T, T); }
       g.fillStyle = 'rgba(20,10,20,0.25)'; g.fillRect(x, y, T + ov, T + ov);
     } else if (v === ONEWAY) {
-      const zi = zoneOf(c);
-      const top = zi === 2 ? '#8d9aa4' : zi === 3 ? '#e9dcc0' : '#b07a48';
-      const side = zi === 2 ? '#56616a' : zi === 3 ? '#a8936a' : '#7a4f2c';
+      const [top, side] = z.ow;
       g.fillStyle = '#2a1a16'; g.fillRect(x, y, T + ov, 12);
       g.fillStyle = top; g.fillRect(x, y + 1, T + ov, 6);
       g.fillStyle = side; g.fillRect(x, y + 7, T + ov, 4);
@@ -883,7 +1340,7 @@ function drawTiles(g, x0, x1) {
       g.font = '700 11px Rubik, system-ui, sans-serif'; const tw = g.measureText(b.label).width + 18;
       const bx = Math.max(lx - 10, b.x0 * T - 8);
       g.fillStyle = '#1f1720'; g.fillRect(bx, ly - 11, tw, 22);
-      g.fillStyle = b.zone === 3 ? '#e9c46a' : b.zone === 2 ? '#bfe6ee' : '#f3e3c3';
+      g.fillStyle = ZONES[b.zone].label;
       g.fillRect(bx + 2, ly - 9, tw - 4, 18);
       g.fillStyle = '#1f1720'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(b.label, bx + 9, ly + 1);
     }
@@ -919,7 +1376,7 @@ function fitText(g, str, x, y, maxW, size, weight) {
 function drawDoorFrame(g, d) {
   if (d.type === 'hatch' || d.type === 'boss') return;
   g.strokeStyle = '#21161a'; g.lineWidth = 6; g.strokeRect(d.x - 3, d.y - 3, d.w + 6, d.h + 6);
-  g.strokeStyle = d.zone === 3 ? '#b08d4a' : d.zone === 2 ? '#7d8a93' : '#6e5442'; g.lineWidth = 3; g.strokeRect(d.x - 3, d.y - 3, d.w + 6, d.h + 6);
+  g.strokeStyle = ZONES[d.zone].frame; g.lineWidth = 3; g.strokeRect(d.x - 3, d.y - 3, d.w + 6, d.h + 6);
   if (d.plate) {
     g.fillStyle = '#21161a'; g.fillRect(d.x + d.w / 2 - 9, d.y - 17, 18, 11);
     g.fillStyle = '#d9b25a'; g.fillRect(d.x + d.w / 2 - 8, d.y - 16, 16, 9);
@@ -932,7 +1389,7 @@ function drawDoorFrame(g, d) {
 }
 function drawDoor(g, d) {
   if (d.broken) return;
-  const t = DT[d.type]; const im = IMG[t.img];
+  const t = DT[d.type]; const im = IMG[d.img || t.img];
   g.save();
   const wob = Math.sin(performance.now() / 22) * d.wobble;
   if (d.type === 'boss') {
@@ -993,15 +1450,16 @@ function drawSprite(g, name, ref, fx, fy, face, hgt, rot = 0, sy = 1, sx = 1) {
 }
 function drawEnemy(g, e) {
   const fx = e.x + e.w / 2, fy = e.y + e.h;
-  const base = e.type === 'guard' ? 'guard' : e.variant;
-  const mv = e.type === 'guard' ? 'walk' : 'run';
+  const et = ET[e.type];
+  const base = et.sprite || e.variant;
+  const mv = et.mv;
   const daze = e.ko || e.stun > 0;
   const speed = Math.abs(e.vx);
   const fr = daze ? base + '_daze' : base + '_' + mv + ((Math.floor(e.t * (speed > 80 ? 9 : 5)) % 2) + 1);
   const bob = !daze && e.onGround ? -Math.abs(Math.sin(e.t * (speed > 80 ? 14 : 8))) * 2 : 0;
   g.save();
   if (e.ko) { g.translate(fx, fy - 30); g.rotate(e.rot); g.translate(-fx, -fy + 30); }
-  if (!drawSprite(g, fr, base + '_' + mv + '1', fx, fy + bob, e.face, e.type === 'guard' ? 78 : 74)) {
+  if (!drawSprite(g, fr, base + '_' + mv + '1', fx, fy + bob, e.face, et.h)) {
     g.fillStyle = e.type === 'guard' ? '#2a2f3a' : '#e8e2d0'; g.fillRect(e.x, e.y + 20, e.w, e.h - 20); g.fillStyle = '#f0c39d'; g.beginPath(); g.arc(fx, e.y + 14, 12, 0, 6.28); g.fill();
   }
   g.restore();
@@ -1091,6 +1549,26 @@ function drawValik(g, p) {
   }
 }
 
+function drawFedor(g) {
+  const f = FED; if (!f) return;
+  const gy = 13 * T; let fr, y = gy, sy = 1, sx = 1;
+  if (f.phase === 'in') { fr = 'fedor_run' + (Math.floor(f.t * 13) % 3 + 1); y -= Math.abs(Math.sin(f.t * 20)) * 5; }
+  else if (f.phase === 'smash') {
+    if (f.t < 0.3) fr = 'fedor_smash';
+    else if (f.t < 0.62) { fr = 'fedor_bounce'; y -= Math.sin((f.t - 0.3) / 0.32 * Math.PI) * 84; }
+    else { fr = 'fedor_bounce'; const q = Math.min(1, (f.t - 0.62) / 0.2); sy = 0.78 + 0.22 * q; sx = 1.18 - 0.18 * q; }
+  } else if (f.phase === 'sit') fr = 'fedor_sit';
+  else { fr = 'fedor_cry' + (Math.floor(f.t * 9) % 2 + 1); y -= Math.abs(Math.sin(f.t * 18)) * 4; }
+  g.fillStyle = 'rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(f.x, gy - 1, 30 * (y < gy - 20 ? 0.6 : 1), 6, 0, 0, 6.28); g.fill();
+  if (f.phase === 'in' || f.phase === 'out') {
+    g.strokeStyle = 'rgba(255,250,225,0.6)'; g.lineWidth = 2.5;
+    for (let i = 0; i < 4; i++) { const yy = gy - 18 - i * 20, x0 = f.x - f.face * (36 + i * 4); g.beginPath(); g.moveTo(x0, yy); g.lineTo(x0 - f.face * (40 + i * 10), yy); g.stroke(); }
+  }
+  if (!drawSprite(g, fr, 'fedor_run1', f.x, y, f.face, FED_H, 0, sy, sx)) {
+    g.fillStyle = '#fff'; g.fillRect(f.x - 14, y - 34, 28, 22); g.fillStyle = '#5a9c3a'; g.fillRect(f.x - 15, y - 62, 30, 30);
+    g.fillStyle = '#f0c39d'; g.beginPath(); g.arc(f.x, y - 76, 16, 0, 6.28); g.fill(); g.fillStyle = '#f2d27a'; g.beginPath(); g.arc(f.x, y - 84, 14, Math.PI, 0); g.fill();
+  }
+}
 function drawPickups(g, x0, x1) {
   for (const k of pickups) {
     if (k.taken || k.x < x0 - 40 || k.x > x1 + 40) continue;
@@ -1106,9 +1584,23 @@ function drawPickups(g, x0, x1) {
     }
   }
 }
+const PROJ = { cart: { img: 'p_cart', h: 38, spin: 0 }, globe: { img: 'p_globe', h: 40, spin: -7 }, barrel: { img: 'p_barrel', h: 38, spin: -9 } };
 function drawWaves(g) {
   for (const w of waves) {
     const cx = w.x + w.w / 2, by = w.y + w.h;
+    const pj = PROJ[w.kind], pim = pj && IMG[pj.img];
+    if (pim) {
+      const h = pj.h, wd = pim.width * h / pim.height;
+      g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(cx, by - 1, wd * 0.45, 4, 0, 0, 6.28); g.fill();
+      g.save(); g.translate(cx, by - h / 2 - (pj.spin ? 0 : Math.abs(Math.sin(w.t * 26)) * 2)); g.rotate(w.t * pj.spin); g.drawImage(pim, -wd / 2, -h / 2, wd, h); g.restore();
+      continue;
+    }
+    if (w.kind === 'card') {  // медкарта летит, кувыркаясь
+      g.save(); g.translate(cx, by - 16 + Math.sin(w.t * 9) * 4); g.rotate(w.t * -8);
+      g.fillStyle = '#1a0f12'; g.fillRect(-15, -11, 30, 22); g.fillStyle = '#f4ecd8'; g.fillRect(-13, -9, 26, 18);
+      g.fillStyle = '#e8423a'; g.fillRect(-3, -6, 6, 12); g.fillRect(-6, -3, 12, 6); g.restore();
+      continue;
+    }
     g.fillStyle = 'rgba(255,140,90,0.25)'; g.beginPath(); g.ellipse(cx, by - 4, 22, 10, 0, 0, 6.28); g.fill();
     g.strokeStyle = '#ffd27a'; g.lineWidth = 3; g.beginPath(); g.ellipse(cx, by - 2, 16, w.h * (0.8 + Math.sin(w.t * 30) * 0.15), 0, Math.PI, Math.PI * 2); g.stroke();
     g.strokeStyle = '#ff6b4a'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx + 6, by - 2, 10, w.h * 0.6, 0, Math.PI, Math.PI * 2); g.stroke();
@@ -1183,6 +1675,14 @@ function drawHud(g, dt) {
   const hm = IMG.p_handle;
   if (hm) g.drawImage(hm, pad, pad + 32, 26, 26 * hm.height / hm.width);
   outlined(g, '× ' + stats.handles, pad + 32, pad + 41, 15, 700, FONT_UI, '#ffe28a', 'left');
+  // шкала Фёдора: копится за двери и нокауты
+  const uy = pad + 66, ready = ult >= 1 && !FED, fi = IMG[ready ? 'fedor_win' : 'fedor_run1'];
+  if (fi) { g.globalAlpha = ready || FED ? 1 : 0.7; const fh = 32, fw = fi.width * fh / fi.height; g.drawImage(fi, pad - 4, uy - 6, fw, fh); g.globalAlpha = 1; }
+  const ux = pad + 30, uw = 78;
+  g.fillStyle = '#1a0f12'; g.fillRect(ux - 2, uy + 13, uw + 4, 10);
+  g.fillStyle = '#26361f'; g.fillRect(ux, uy + 15, uw, 6);
+  g.fillStyle = ready ? (Math.floor(performance.now() / 140) % 2 ? '#d9ffa8' : '#8ef07e') : '#5fb24f'; g.fillRect(ux, uy + 15, uw * (FED ? 0 : ult), 6);
+  outlined(g, ready ? (touchUI ? 'ЖМИ «ФЁДОР»!' : 'L — ФЁДОР!') : FED ? 'ФЁДОР ТУТ!' : 'ФЁДОР', ux, uy + 4, 10, 900, FONT_UI, ready || FED ? '#c6ff9a' : '#e7f3dc', 'left', '#1a0f12', 3);
   shownDamage += (stats.damage - shownDamage) * Math.min(1, dt * 6);
   if (Math.abs(stats.damage - shownDamage) < 50) shownDamage = stats.damage;
   outlined(g, 'УЩЕРБ', VW - pad, pad + 6, 10, 700, FONT_UI, '#f3d9b8', 'right', '#1a0f12', 3);
@@ -1195,11 +1695,18 @@ function drawHud(g, dt) {
   }
   if (BOSS.active && !BOSS.door.broken) {
     const d = BOSS.door, bw = Math.min(320, VW - 260), x = VW / 2 - bw / 2, y = pad + (touchUI ? 46 : 6);
-    outlined(g, 'ГЛАВНАЯ ДВЕРЬ', VW / 2, y + 2, 11, 900, FONT_HIT, '#ffb3a1', 'center', '#1a0f12', 3.5);
+    outlined(g, LV.boss.name, VW / 2, y + 2, 11, 900, FONT_HIT, '#ffb3a1', 'center', '#1a0f12', 3.5);
     g.fillStyle = '#1a0f12'; g.fillRect(x - 2, y + 11, bw + 4, 12);
     g.fillStyle = '#4a1a1f'; g.fillRect(x, y + 13, bw, 8);
     g.fillStyle = '#e8423a'; g.fillRect(x, y + 13, bw * d.hp / d.maxHp, 8);
     g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(x, y + 13, bw * d.hp / d.maxHp, 3);
+  }
+  if (bannerT > 0 && state === 'play') {
+    g.globalAlpha = Math.min(1, bannerT / 0.5, (3 - bannerT) / 0.3);
+    const y = VH * 0.3;
+    outlined(g, 'УРОВЕНЬ ' + (lvl + 1), VW / 2, y - 22, 13, 900, FONT_UI, '#fbefd9', 'center', '#1a0f12', 4);
+    outlined(g, LV.name.toUpperCase(), VW / 2, y + 6, 26, 900, FONT_HIT, '#ffd23f', 'center', '#1a0f12', 6);
+    g.globalAlpha = 1;
   }
 }
 
@@ -1222,6 +1729,7 @@ function drawWorld(g, dt) {
   for (const e of enemies) if (e.x > x0 - 80 && e.x < x1 + 80) drawEnemy(g, e);
   drawWaves(g);
   drawValik(g, P);
+  drawFedor(g);
   drawChunks(g);
   drawParticles(g);
   drawPopups(g);
@@ -1240,6 +1748,7 @@ function render(dt) {
     g.restore(); return;
   }
   drawWorld(g, dt);
+  if (ultFlash > 0) { g.fillStyle = `rgba(250,255,235,${Math.min(0.85, ultFlash * 2.6)})`; g.fillRect(0, 0, VW, VH); }
   if (state === 'play' || state === 'pause') drawHud(g, dt);
   if (fadeT > 0) { g.fillStyle = `rgba(20,14,21,${Math.min(1, fadeT * 2)})`; g.fillRect(0, 0, VW, VH); }
   if (P.dead && P.deadT > 0.7) { g.fillStyle = `rgba(20,14,21,${Math.min(1, (P.deadT - 0.7) * 2)})`; g.fillRect(0, 0, VW, VH); }
@@ -1256,17 +1765,31 @@ function drawTitle(g) {
   const gr = g.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, 'rgba(20,10,20,0.55)'); gr.addColorStop(0.6, 'rgba(20,10,20,0.25)'); gr.addColorStop(1, 'rgba(20,10,20,0.75)');
   g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
   const lg = IMG.logo; const s = 1 + Math.sin(titleT * 2.2) * 0.015;
-  if (lg) { const w = Math.min(VW * 0.55, 340), h = lg.height * w / lg.width; g.save(); g.translate(VW / 2, 14 + h / 2); g.scale(s, s); g.drawImage(lg, -w / 2, -h / 2, w, h); g.restore(); }
+  if (lg) { const w = Math.min(VW * 0.5, 290), h = lg.height * w / lg.width; g.save(); g.translate(VW / 2, 14 + h / 2); g.scale(s, s); g.drawImage(lg, -w / 2, -h / 2, w, h); g.restore(); }
   else { outlined(g, 'ВАЛИК', VW / 2, 110, 64, 900, FONT_HIT, '#ffb43d'); outlined(g, 'ДВЕРЕЛОМ', VW / 2, 170, 30, 900, FONT_HIT, '#ffd23f'); }
-  const rows = touchUI ? [['◀ ▶', 'идти'], ['ПРЫЖОК', 'прыжок'], ['УДАР', 'ломать дверь'], ['РЫВОК', 'плечом с разбега'], ['▼ в прыжке', 'удар сверху']]
-    : [['← →  /  A D', 'идти'], ['↑  /  W  /  пробел', 'прыжок'], ['J  /  X', 'удар'], ['SHIFT  /  K', 'рывок плечом'], ['↓ в прыжке', 'удар сверху'], ['Esc  ·  M  ·  F', 'пауза · звук · экран']];
+  const rows = touchUI ? [['◀ ▶', 'идти'], ['ПРЫЖОК', 'прыжок'], ['УДАР', 'ломать дверь'], ['РЫВОК', 'плечом с разбега'], ['▼ в прыжке', 'удар сверху'], ['ФЁДОР', 'ульта, когда шкала полна']]
+    : [['← →  /  A D', 'идти'], ['↑  /  W  /  пробел', 'прыжок'], ['J  /  X', 'удар'], ['SHIFT  /  K', 'рывок плечом'], ['↓ в прыжке', 'удар сверху'], ['L  /  Q', 'ФЁДОР, когда шкала полна'], ['Esc  ·  M  ·  F', 'пауза · звук · экран']];
   const pw = 360, ph = rows.length * 19 + 22, px = VW / 2 - pw / 2, py = VH - ph - 58;
+  // выбор уровня: ◀ N · НАЗВАНИЕ ▶
+  const sy = py - 24, blink = 0.6 + Math.sin(titleT * 5) * 0.4;
+  TSEL.y = sy;
+  outlined(g, (lvl + 1) + ' · ' + LV.name.toUpperCase() + (doneLv[LV.id] ? '  ✓' : ''), VW / 2, sy, 17, 900, FONT_HIT, '#ffe28a', 'center', '#1a0f12', 5);
+  g.globalAlpha = blink;
+  outlined(g, '◀', VW / 2 - 170, sy, 20, 900, FONT_UI, '#fff', 'center', '#1a0f12', 5);
+  outlined(g, '▶', VW / 2 + 170, sy, 20, 900, FONT_UI, '#fff', 'center', '#1a0f12', 5);
+  g.globalAlpha = 1;
+  outlined(g, touchUI ? 'уровень: тапни по стрелке' : 'уровень: ← →', VW / 2, sy - 20, 10, 700, FONT_UI, '#fbefd9', 'center', '#1a0f12', 3);
   panel(g, px, py, pw, ph);
   rows.forEach((r, i) => {
     outlined(g, r[0], px + 158, py + 20 + i * 19, 11, 700, FONT_UI, '#ffe28a', 'right', '#1a0f12', 3);
     outlined(g, r[1], px + 172, py + 20 + i * 19, 11, 500, FONT_UI, '#fbefd9', 'left', '#1a0f12', 3);
   });
   if (Math.floor(titleT * 2) % 2 === 0) outlined(g, touchUI ? 'Тапни, чтобы начать' : 'Нажми ПРОБЕЛ или ENTER', VW / 2, VH - 30, 15, 900, FONT_HIT, '#ffffff', 'center', '#1a0f12', 4);
+}
+const TSEL = { y: 0 };
+function changeLevel(d) {
+  newGame((lvl + d + LEVELS.length) % LEVELS.length);
+  sfx('handle');
 }
 function drawPause(g) {
   g.fillStyle = 'rgba(20,12,18,0.55)'; g.fillRect(0, 0, VW, VH);
@@ -1286,7 +1809,7 @@ function drawWin(g) {
   g.fillStyle = 'rgba(20,12,18,0.6)'; g.fillRect(0, 0, VW, VH);
   const pw = Math.min(420, VW - 40), ph = 300, px = VW / 2 - pw / 2, py = VH / 2 - ph / 2;
   panel(g, px, py, pw, ph);
-  outlined(g, stats.doors >= stats.total ? 'ВСЕ ДВЕРИ ВЫНЕСЕНЫ' : 'ГЛАВНАЯ ДВЕРЬ ВЫНЕСЕНА', VW / 2, py + 34, 18, 900, FONT_HIT, '#ffd23f');
+  outlined(g, stats.doors >= stats.total ? 'ВСЕ ДВЕРИ ВЫНЕСЕНЫ' : LV.win, VW / 2, py + 34, 18, 900, FONT_HIT, '#ffd23f');
   outlined(g, rank(), VW / 2, py + 62, 13, 700, FONT_UI, '#ff8a3d');
   const rows = [['Двери', stats.doors + ' из ' + stats.total], ['Ущерб', fmtMoney(stats.damage)], ['Дверные ручки', String(stats.handles)], ['Лучшее комбо', '×' + stats.maxCombo], ['Нокауты', String(stats.kos)], ['Падения', String(stats.deaths)], ['Время', fmtTime(stats.time)]];
   rows.forEach((r, i) => {
@@ -1294,12 +1817,14 @@ function drawWin(g) {
     outlined(g, r[0], px + 34, y, 13, 500, FONT_UI, '#fbefd9', 'left', '#1a0f12', 3);
     outlined(g, r[1], px + pw - 34, y, 13, 700, FONT_UI, '#ffe28a', 'right', '#1a0f12', 3);
   });
-  if (Math.floor(winT * 2) % 2 === 0) outlined(g, touchUI ? 'Тапни — ещё раз' : 'ENTER — ещё раз', VW / 2, py + ph - 20, 13, 900, FONT_HIT, '#fff', 'center', '#1a0f12', 4);
+  const next = lvl < LEVELS.length - 1;
+  const msg = touchUI ? (next ? 'Тапни — следующий уровень' : 'Тапни — в меню') : (next ? 'ENTER — дальше  ·  R — ещё раз' : 'ENTER — в меню  ·  R — ещё раз');
+  if (Math.floor(winT * 2) % 2 === 0) outlined(g, msg, VW / 2, py + ph - 20, 13, 900, FONT_HIT, '#fff', 'center', '#1a0f12', 4);
 }
 
 /* ---------------- ввод ---------------- */
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'down', KeyS: 'down',
-  KeyJ: 'punch', KeyX: 'punch', KeyZ: 'punch', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyC: 'dash' };
+  KeyJ: 'punch', KeyX: 'punch', KeyZ: 'punch', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyC: 'dash', KeyL: 'ult', KeyQ: 'ult', KeyE: 'ult' };
 function press(a) {
   if (!input[a]) { if (a in buf) buf[a] = 0.14; }
   input[a] = true;
@@ -1309,21 +1834,37 @@ function startOrResume() {
   audio();
   if (state === 'title') { state = 'play'; fadeT = 0.4; }
   else if (state === 'pause') state = 'play';
-  else if (state === 'win' && winT > 1) { newGame(); state = 'play'; fadeT = 0.5; }
+  else if (state === 'win' && winT > 1) {
+    if (lvl < LEVELS.length - 1) { newGame(lvl + 1); state = 'play'; fadeT = 0.5; }
+    else { newGame(0); state = 'title'; titleT = 0; }
+  }
 }
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const a = KEYMAP[e.code];
-  if (a) { e.preventDefault(); if (e.repeat) return; if (state === 'play') press(a); else if (a === 'jump') startOrResume(); return; }
+  if (a) {
+    e.preventDefault(); if (e.repeat) return;
+    if (state === 'play') press(a);
+    else if (state === 'title' && (a === 'left' || a === 'right')) changeLevel(a === 'left' ? -1 : 1);
+    else if (a === 'jump') startOrResume();
+    return;
+  }
   if (e.code === 'Enter') { e.preventDefault(); startOrResume(); }
   else if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'play') state = 'pause'; else if (state === 'pause') state = 'play'; }
   else if (e.code === 'KeyM') { audio(); setMuted(!muted); }
   else if (e.code === 'KeyF') toggleFs();
-  else if (e.code === 'KeyR' && (state === 'pause' || state === 'win')) { newGame(); state = 'play'; fadeT = 0.5; }
+  else if (e.code === 'KeyR' && (state === 'pause' || state === 'win')) { newGame(lvl); state = 'play'; fadeT = 0.5; }
 });
 window.addEventListener('keyup', e => { const a = KEYMAP[e.code]; if (a) release(a); });
 window.addEventListener('blur', () => { for (const k in input) input[k] = false; if (state === 'play') state = 'pause'; });
-cv.addEventListener('pointerdown', () => { cv.focus(); if (state !== 'play') startOrResume(); });
+cv.addEventListener('pointerdown', e => {
+  cv.focus();
+  if (state === 'title') {  // тап по стрелкам выбора уровня
+    const r = cv.getBoundingClientRect(), vx = (e.clientX - r.left - OX) / S, vy = (e.clientY - r.top - OY) / S;
+    if (Math.abs(vy - TSEL.y) < 30 && Math.abs(vx - VW / 2) > 90 && Math.abs(vx - VW / 2) < 230) { audio(); changeLevel(vx < VW / 2 ? -1 : 1); return; }
+  }
+  if (state !== 'play') startOrResume();
+});
 
 function setupTouch() {
   touchUI = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && matchMedia('(hover: none)').matches);
@@ -1331,7 +1872,12 @@ function setupTouch() {
   document.getElementById('padL').hidden = false; document.getElementById('padR').hidden = false;
   for (const b of document.querySelectorAll('.tb')) {
     const k = b.dataset.k;
-    const on = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); if (state !== 'play') { startOrResume(); } press(k); };
+    const on = e => {
+      e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on');
+      if (state === 'title' && (k === 'left' || k === 'right')) { audio(); changeLevel(k === 'left' ? -1 : 1); return; }
+      if (state !== 'play') startOrResume();
+      press(k);
+    };
     const off = e => { e.preventDefault(); b.classList.remove('on'); release(k); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
     b.addEventListener('contextmenu', e => e.preventDefault());
@@ -1380,7 +1926,8 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 document.getElementById('btnMute').addEventListener('click', () => { audio(); setMuted(!muted); });
 
 /* ---------------- цикл ---------------- */
-let last = 0, acc = 0;
+let last = 0, acc = 0, ultBtnOn = false;
+const btnUlt = document.getElementById('btnUlt');
 const STEP = 1 / 120;
 function frame(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
@@ -1390,9 +1937,12 @@ function frame(ts) {
     let steps = 0;
     while (acc >= STEP && steps < 8) { if (hitstop > 0) hitstop -= STEP; else step(STEP); acc -= STEP; steps++; }
     updateCamera(dt);
+    bannerT = Math.max(0, bannerT - dt);
   } else if (state === 'title') { titleT += dt; P.animT += dt; }
   else if (state === 'win') { stepFx(dt * 0.5); }
-  shake *= Math.pow(0.0008, dt); fadeT = Math.max(0, fadeT - dt);
+  shake *= Math.pow(0.0008, dt); fadeT = Math.max(0, fadeT - dt); ultFlash = Math.max(0, ultFlash - dt);
+  const ur = state === 'play' && ult >= 1 && !FED;
+  if (ur !== ultBtnOn) { ultBtnOn = ur; btnUlt.classList.toggle('ready', ur); }
   render(dt);
   requestAnimationFrame(frame);
 }
@@ -1400,13 +1950,14 @@ function frame(ts) {
 function boot(data) {
   setupTouch();
   state = 'loading'; titleT = 0;
-  newGame();
+  const firstOpen = LEVELS.findIndex(l => !doneLv[l.id]);
+  newGame(typeof data?.lvl === 'number' ? data.lvl : Math.max(0, firstOpen));
   resize();
   requestAnimationFrame(frame);
   Promise.all([loadAssets(), document.fonts ? document.fonts.load('900 20px Unbounded').catch(() => {}) : null]).then(() => {
     prescaleTiles();
     if (data && data.state === 'play' && typeof data.cp === 'number') {
-      newGame();
+      newGame(lvl);
       for (let i = 0; i <= data.cp && i < checkpoints.length; i++) checkpoints[i].active = true;
       cpIndex = data.cp;
       const cx = checkpoints[data.cp] ? checkpoints[data.cp].x : START.x;
@@ -1417,10 +1968,12 @@ function boot(data) {
       respawn(); cam.x = Math.max(0, P.x - VW * 0.4); state = 'play';
     } else state = 'title';
   });
-  window.claude?.hot?.snapshot?.(() => ({ state: state === 'play' || state === 'pause' ? 'play' : 'title', cp: cpIndex, stats }));
+  window.claude?.hot?.snapshot?.(() => ({ state: state === 'play' || state === 'pause' ? 'play' : 'title', lvl, cp: cpIndex, stats }));
 }
 window.addEventListener('resize', resize);
-window.__valik = { get state() { return state; }, P, get stats() { return stats; }, get doors() { return doors; }, get enemies() { return enemies; }, get boss() { return BOSS; }, get cam() { return cam; } };
+window.__valik = { get state() { return state; }, P, get stats() { return stats; }, get doors() { return doors; }, get enemies() { return enemies; }, get boss() { return BOSS; }, get cam() { return cam; },
+  get lvl() { return lvl; }, get ult() { return ult; }, set ult(v) { ult = v; }, get fed() { return FED; }, get checkpoints() { return checkpoints; },
+  play(n) { newGame(n); state = 'play'; bannerT = 0; }, LEVELS };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
 })();
 </script>

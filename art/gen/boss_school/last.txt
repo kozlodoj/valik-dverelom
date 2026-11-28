@@ -1,0 +1,1 @@
+Saved one image to `./out.png` (1024×1536). The generator included a brown halo despite the transparency request.

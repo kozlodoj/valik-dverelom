@@ -1,0 +1,1 @@
+Saved `./out.png`. The generator returned 1254×1254 instead of 1024×1024; left unchanged as requested.

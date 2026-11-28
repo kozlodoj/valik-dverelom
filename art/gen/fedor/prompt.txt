@@ -1,0 +1,13 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+
+Reference images: the FIRST image (photo.jpg) is a photo of the real little boy Fedor, about 1.5 years old, the hero's baby brother. Turn HIM into a cartoon character and keep him clearly recognisable: round chubby face, fluffy light-blond tousled hair, big blue eyes, chubby cheeks, fair skin, toddler build with a round belly and short chubby legs. Outfit: a green long-sleeve T-shirt with a simple grey sports-car print on the chest, a big puffy white diaper, barefoot. The SECOND image (style.png) is the cartoon of his big brother Valik from the same game: copy its exact style, line weight and shading, and make Fedor clearly smaller and younger than Valik (Fedor is a toddler: head about 40% of his height). Do NOT draw Valik.
+
+Image size 1024x1536. Fully transparent background (real alpha channel, no checkerboard pattern, no backdrop, no ground, no cast shadows).
+A character sprite sheet: 3 columns x 3 rows grid, each pose centered in its own cell with empty space around it, poses never touch. Fedor in every cell, full body, strict side view FACING RIGHT (head may turn slightly toward the viewer so the face reads), exactly the same scale in every cell, feet on an invisible common baseline near the bottom of each cell. No text.
+He is the ULTIMATE ATTACK of the game: an unstoppable toddler tornado who runs in, smashes everything and runs away screaming.
+Row 1: (1) charging run frame A: leaning forward, mouth wide open in a battle scream, chubby arms flailing up; (2) charging run frame B: legs passing under the body, body a bit higher; (3) charging run frame C: other leg forward, arms flailing.
+Row 2: (4) smash: both tiny fists raised high over his head, about to pound down, furious scream; (5) diaper bum-bounce attack: jumping backwards into the air bottom-first; (6) triumphant: standing proudly holding a slice of orange fruit up high, happy.
+Row 3: (7) running away frame A: crying and screaming with a huge open mouth, big tears flying off, both arms up in the air, running; (8) running away frame B: legs passing, tears flying; (9) sitting on the floor crying loudly with fists by his eyes.

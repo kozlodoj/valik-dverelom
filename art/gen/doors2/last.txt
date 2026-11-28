@@ -1,0 +1,1 @@
+Saved to `./out.png`. The generator returned 1254 × 1254 with alpha, rather than the requested 1536 × 1536.

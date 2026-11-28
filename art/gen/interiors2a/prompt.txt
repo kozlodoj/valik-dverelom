@@ -1,0 +1,10 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+The attached reference image (style.png) is STYLE ONLY: match its line weight, shading, colour treatment and level of detail exactly so the new art sits in the same game. Do NOT copy its subjects or layout.
+
+Image size 1536x1024. Opaque.
+Two separate interior BACK-WALL backgrounds for a side-scroller, stacked as two horizontal bands of equal height (each band 1536x509), separated by a 6px solid pure magenta (#FF00FF) line across the full width. Each band is a straight-on flat elevation of a back wall only (no perspective floor, no ceiling in view, no characters, no readable text, no letters, no digits), muted and lower contrast so gameplay pops, horizontally tileable.
+Band 1 (top): inside a shopping mall gallery: shop fronts with glass windows showing mannequins and clothes racks, bright shop lights, a glass balustrade of the upper floor, potted palms, glossy look.
+Band 2 (bottom): Soviet polyclinic corridor: walls painted pale blue-green on the lower half and white on the upper half, a row of connected waiting chairs, a wall poster with simple anatomy pictures (no text), a coat rack, a cactus on a windowsill, fluorescent lamps.

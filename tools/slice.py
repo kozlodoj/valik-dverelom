@@ -67,10 +67,10 @@ def cells_by_components(im, cols, rows, thr=90, keep_frac=0.02):
         out[cell] = Image.fromarray(arr).crop((x1, y1, x2, y2))
     return out
 
-def grid(sheet, cols, rows, names, maxside=None, anchors=None, scale=None, by_components=False):
+def grid(sheet, cols, rows, names, maxside=None, anchors=None, scale=None, by_components=False, keep_frac=0.02):
     im = Image.open(os.path.join(GEN, sheet, 'out.png')).convert('RGBA')
     cw, ch = im.width / cols, im.height / rows
-    cc = cells_by_components(im, cols, rows) if by_components else None
+    cc = cells_by_components(im, cols, rows, keep_frac=keep_frac) if by_components else None
     for i, n in enumerate(names):
         if not n: continue
         c, r = i % cols, i // cols
@@ -98,8 +98,8 @@ def magenta_split(arr, axis):
     if inseg: segs.append((start, len(frac)))
     return [s for s in segs if s[1] - s[0] > 40]
 
-def tiles(names, size=128, inset=6):
-    im = Image.open(os.path.join(GEN, 'tiles', 'out.png')).convert('RGB')
+def tiles(names, size=128, inset=6, sheet='tiles'):
+    im = Image.open(os.path.join(GEN, sheet, 'out.png')).convert('RGB')
     arr = np.array(im)
     rs = magenta_split(arr, 0); cs = magenta_split(arr, 1)
     k = 0
@@ -108,8 +108,8 @@ def tiles(names, size=128, inset=6):
             t = im.crop((c[0]+inset, r[0]+inset, c[1]-inset, r[1]-inset)).resize((size, size), Image.LANCZOS)
             save(t, names[k], q=88); print(names[k], t.size); k += 1
 
-def bands(names, inset=5):
-    im = Image.open(os.path.join(GEN, 'interiors', 'out.png')).convert('RGB')
+def bands(names, inset=5, sheet='interiors'):
+    im = Image.open(os.path.join(GEN, sheet, 'out.png')).convert('RGB')
     rs = magenta_split(np.array(im), 0)
     for n, r in zip(names, rs):
         b = im.crop((0, r[0]+inset, im.width, r[1]-inset)); save(b, n, q=80); print(n, b.size)
@@ -135,4 +135,25 @@ if __name__ == '__main__':
         tiles(['tile_ground','tile_soil','tile_brick','tile_panel','tile_glass','tile_granite','tile_crate','tile_concrete','tile_volcanic'])
     if 'valik' in what:
         grid('valik', 3, 3, ['valik_idle','valik_run1','valik_run2','valik_run3','valik_run4','valik_jump','valik_punch','valik_dash','valik_pound'], scale=0.62, anchors=True, by_components=True)
+    if 'fedor' in what:
+        grid('fedor', 3, 3, ['fedor_run1','fedor_run2','fedor_run3','fedor_smash','fedor_bounce','fedor_win','fedor_cry1','fedor_cry2','fedor_sit'],
+             scale=0.62, anchors=True, by_components=True, keep_frac=0.002)
+    if 'world2' in what:
+        grid('doors2', 4, 3, ['door_auto','door_shutter','door_fitting','door_med','door_porthole','door_xray','door_class','door_container',
+                              'door_cabin','door_gate','door_gym','door_fire'], maxside=420)
+        for b in ['mall', 'clinic', 'school', 'factory']: whole('boss_' + b, 'door_boss_' + b, q=86, maxside=720, alpha=True)
+        grid('props2', 4, 3, ['p_mannequin','p_cart','p_palm','p_chairs','p_cooler','p_coat','p_schooldesk','p_globe','p_cone','p_barrel','p_cement','p_spool'], maxside=300)
+        grid('enemies2', 3, 4, ['cleaner_walk1','cleaner_walk2','cleaner_daze','granny_walk1','granny_walk2','granny_daze',
+                                'teacher_walk1','teacher_walk2','teacher_daze','worker_walk1','worker_walk2','worker_daze'],
+             scale=0.62, anchors=True, by_components=True, keep_frac=0.004)
+        for b in ['bg_mall','bg_clinic','bg_school','bg_factory']: whole(b, b, q=78)
+        bands(['int_mall','int_clinic'], sheet='interiors2a')
+        bands(['int_school','int_factory'], sheet='interiors2b')
+        tiles(['tile_snow','tile_plaster','tile_cladding','tile_paving','tile_school','tile_corrugated','tile_gravel','tile_hazard','tile_diamond'], sheet='tiles2')
+        # асфальт под снегом: нижняя часть плитки со снегом без шапки
+        im = Image.open(os.path.join(GEN, 'tiles2', 'out.png')).convert('RGB'); arr = np.array(im)
+        r = magenta_split(arr, 0)[0]; c = magenta_split(arr, 1)[0]
+        h = r[1] - r[0]
+        t = im.crop((c[0] + 6, r[0] + int(h * 0.36), c[1] - 6, r[1] - 6)).resize((128, 128), Image.LANCZOS)
+        save(t, 'tile_asphalt', q=88); print('tile_asphalt', t.size)
     json.dump(meta, open(META_PATH, 'w'), indent=1, ensure_ascii=False)

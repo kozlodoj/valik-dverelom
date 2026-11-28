@@ -1,3 +1,16 @@
-valik exit=0 out.png
-valik_b exit=0 out.png
+boss_factory exit=0 out.png
+boss_school exit=0 out.png
+doors2 exit=0 out.png
+boss_mall exit=0 out.png
+props2 exit=0 out.png
+boss_clinic exit=0 out.png
+fedor exit=0 out.png
+enemies2 exit=0 out.png
+bg_mall exit=0 out.png
+bg_clinic exit=0 out.png
+bg_school exit=0 out.png
+bg_factory exit=0 out.png
+interiors2a exit=0 out.png
+interiors2b exit=0 out.png
+tiles2 exit=0 out.png
 ALL_DONE

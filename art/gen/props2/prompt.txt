@@ -1,0 +1,11 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+The attached reference image (style.png) is STYLE ONLY: match its line weight, shading, colour treatment and level of detail exactly so the new art sits in the same game. Do NOT copy its subjects or layout.
+
+Image size 1536x1024. Fully transparent background (real alpha channel, no checkerboard pattern, no backdrop, no ground, no cast shadows).
+A sprite sheet: 4 columns x 3 rows grid, each object centered in its own cell with clear empty space, objects never touch. Side/front view for a side-scroller. No text, no letters, no digits anywhere.
+Row 1: (1) a shop mannequin in a stylish outfit; (2) a shopping cart, side view; (3) a potted palm in a white planter; (4) a row of three connected blue waiting-room chairs, side-front view.
+Row 2: (5) an office water cooler with a blue bottle; (6) a wooden coat stand with a coat and a scarf; (7) a school desk with an attached chair, side view; (8) a school globe on a wooden stand.
+Row 3: (9) an orange traffic cone; (10) a blue steel oil barrel; (11) a stack of cement bags on a wooden pallet; (12) a small wooden cable spool.

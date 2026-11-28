@@ -1,0 +1,11 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+The attached reference image (style.png) is STYLE ONLY: match its line weight, shading, colour treatment and level of detail exactly so the new art sits in the same game. Do NOT copy its subjects or layout.
+
+Image size 1024x1024. Opaque.
+A 3x3 grid of SQUARE game terrain tiles for a side-scroller, each tile fills its square cell exactly, cells separated by 8px solid pure magenta (#FF00FF) gutters. Flat side view, each tile repeatable (seamless when placed next to copies of itself), clear and simple, chunky cartoon texture. No text.
+Row 1: (1) winter street ground top: grey asphalt body with a thick white snow layer along the very top edge; (2) pale yellow plaster wall with a thin white horizontal trim line; (3) white composite facade cladding panels with thin grey seams.
+Row 2: (4) modern plaza paving: beige and grey stone pavers body with a light granite curb strip along the very top; (5) light orange plaster school wall with a faint brick texture showing in one spot; (6) rusty orange-red corrugated metal sheet wall with vertical ribs.
+Row 3: (7) industrial ground top: dark gravel and dirt body with a strip of steel rail along the very top; (8) a steel block with diagonal yellow and black hazard stripes; (9) grey steel diamond-plate block with bolts at the corners.

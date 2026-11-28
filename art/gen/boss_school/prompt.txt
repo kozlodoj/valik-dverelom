@@ -1,0 +1,9 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+The attached reference image (style.png) is STYLE ONLY: match its line weight, shading, colour treatment and level of detail exactly so the new art sits in the same game. Do NOT copy its subjects or layout.
+
+Image size 1024x1536. Fully transparent background (real alpha channel, no checkerboard pattern, no backdrop, no ground, no cast shadows).
+One single huge villain DOOR character, strict front view, face-on, a boss of a cartoon platformer about smashing doors. Menacing but funny. It fills almost the whole canvas height. No wall, no floor, no text, no letters, no digits.
+The SCHOOL DIRECTOR'S OFFICE DOUBLE DOOR as a boss: tall padded dark-green leatherette double door with brass studs in a diamond pattern, a brass plate shaped like a frowning mouth, two brass peepholes like angry eyes under thick bushy brass eyebrows, a ruler and a chalk-covered pointer crossed on it like weapons, a school bell hanging on top like a hat.
