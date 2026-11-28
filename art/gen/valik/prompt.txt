@@ -1,0 +1,11 @@
+Use your built-in image generation tool. Generate exactly ONE image and copy it to ./out.png in the current directory. Do nothing else: no code, no other files, no edits.
+
+ART STYLE (identical across the whole game): 2D cartoon side-scroller game art in the spirit of a modern hand-drawn indie brawler. Bold clean dark-brown outlines with consistent thick line weight, flat colors with a single cel-shade tone and a small highlight, warm saturated palette, slightly exaggerated chunky proportions, humorous mood. Clean edges, no texture noise, no photo realism. Must read well when scaled down small.
+
+Reference images: the FIRST image is a photo of the real person who is our hero, Valik. Turn HIM into the cartoon hero, keeping him clearly recognisable: face shape, nose, eyebrows, hairstyle and hair colour, facial hair, glasses if he has them, body build, skin tone, and his outfit from the photo (simplified, same colours). The SECOND image is STYLE ONLY: match its line weight, shading and proportions, do NOT copy its characters.
+
+Image size 1024x1536. Fully transparent background (real alpha channel, no checkerboard pattern, no backdrop, no ground, no cast shadows).
+A character sprite sheet: 3 columns x 3 rows grid, each pose centered in its own cell with empty space around it, poses never touch. Valik in every cell, full body, strict side view FACING RIGHT (head may turn slightly toward the viewer), exactly the same scale and proportions in every cell, feet on an invisible common baseline near the bottom of each cell. Determined, cocky door-smasher attitude. No text.
+Row 1: (1) idle fighting stance, fists raised; (2) run frame A: right leg forward, left arm forward; (3) run frame B: legs passing under the body, body slightly lower.
+Row 2: (4) run frame C: left leg forward, right arm forward; (5) run frame D: legs passing, body slightly lower; (6) jump: knees tucked up, one fist raised.
+Row 3: (7) punch: front arm fully extended straight forward at shoulder height, big fist; (8) shoulder charge dash: whole body leaning far forward, shoulder first, legs in a long stride; (9) ground pound: crouched landing pose with one fist smashing down at the ground.
