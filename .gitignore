@@ -1,2 +1,5 @@
 .DS_Store
 art/gen/*/log.txt
+# фото Валика в репо не кладём
+art/gen/valik*/photo.jpg
+art/gen/valik*/style.png

@@ -1,0 +1,3 @@
+valik exit=0 out.png
+valik_b exit=0 out.png
+ALL_DONE

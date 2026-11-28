@@ -1,0 +1,1 @@
+Saved [out.png](/Users/kozlodoj/valik-dverelom/art/gen/valik_b/out.png) (1024×1536). The generator included an unwanted brown backdrop despite the transparency request.

@@ -46,13 +46,35 @@ def crop_cell(im, box, thr=90, keep_frac=0.02):
     arr = np.array(cell); arr[:, :, 3] = np.where(mask | (a > thr), a, 0) * (a > 12)
     return Image.fromarray(arr).crop((x1, y1, x2, y2)), (x1, y1, x2, y2)
 
-def grid(sheet, cols, rows, names, maxside=None, anchors=None, scale=None):
+def cells_by_components(im, cols, rows, thr=90, keep_frac=0.02):
+    """Кадры листа по связным кускам: кусок уходит в ячейку, где его центр, — нога, вылезшая за сетку, не режется."""
+    a = np.array(im)[:, :, 3]
+    lab, sizes, boxes = components(a[::2, ::2] > thr)
+    cw, ch = im.width / cols, im.height / rows
+    per = {}
+    for k, (x1, y1, x2, y2) in boxes.items():
+        cx, cy = (x1 + x2), (y1 + y2)  # центр в полном масштабе
+        cell = min(int(cy // ch), rows - 1) * cols + min(int(cx // cw), cols - 1)
+        per.setdefault(cell, []).append(k)
+    out = {}
+    for cell, ks in per.items():
+        big = max(sizes[k] for k in ks)
+        keep = [k for k in ks if sizes[k] >= big * keep_frac]
+        x1 = min(boxes[k][0] for k in keep)*2; y1 = min(boxes[k][1] for k in keep)*2
+        x2 = min(im.width, max(boxes[k][2] for k in keep)*2+2); y2 = min(im.height, max(boxes[k][3] for k in keep)*2+2)
+        mask = np.isin(lab, keep).repeat(2, 0).repeat(2, 1)[:im.height, :im.width]
+        arr = np.array(im).copy(); arr[:, :, 3] = np.where(mask, a, 0) * (a > 12)
+        out[cell] = Image.fromarray(arr).crop((x1, y1, x2, y2))
+    return out
+
+def grid(sheet, cols, rows, names, maxside=None, anchors=None, scale=None, by_components=False):
     im = Image.open(os.path.join(GEN, sheet, 'out.png')).convert('RGBA')
     cw, ch = im.width / cols, im.height / rows
+    cc = cells_by_components(im, cols, rows) if by_components else None
     for i, n in enumerate(names):
         if not n: continue
         c, r = i % cols, i // cols
-        sp, _ = crop_cell(im, (int(c*cw), int(r*ch), int((c+1)*cw), int((r+1)*ch)))
+        sp = cc.get(i) if cc is not None else crop_cell(im, (int(c*cw), int(r*ch), int((c+1)*cw), int((r+1)*ch)))[0]
         if sp is None: print('empty', n); continue
         if scale: sp = sp.resize((round(sp.width*scale), round(sp.height*scale)), Image.LANCZOS)
         sp = save(sp, n, maxside=maxside)
@@ -112,5 +134,5 @@ if __name__ == '__main__':
         bands(['int_stair','int_office','int_bank'])
         tiles(['tile_ground','tile_soil','tile_brick','tile_panel','tile_glass','tile_granite','tile_crate','tile_concrete','tile_volcanic'])
     if 'valik' in what:
-        grid('valik', 3, 3, ['valik_idle','valik_run1','valik_run2','valik_run3','valik_run4','valik_jump','valik_punch','valik_dash','valik_pound'], scale=0.62, anchors=True)
+        grid('valik', 3, 3, ['valik_idle','valik_run1','valik_run2','valik_run3','valik_run4','valik_jump','valik_punch','valik_dash','valik_pound'], scale=0.62, anchors=True, by_components=True)
     json.dump(meta, open(META_PATH, 'w'), indent=1, ensure_ascii=False)

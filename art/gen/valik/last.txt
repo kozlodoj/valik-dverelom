@@ -1,0 +1,1 @@
+Saved [out.png](/Users/kozlodoj/valik-dverelom/art/gen/valik/out.png). The generator included a brown backdrop despite the transparency request.
